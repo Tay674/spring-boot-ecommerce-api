@@ -1,0 +1,140 @@
+package com.example.ecommerce.service;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+
+import com.example.ecommerce.dto.BestellPositionRequest;
+import com.example.ecommerce.dto.BestellPositionResponse;
+import com.example.ecommerce.dto.BestellungRequest;
+import com.example.ecommerce.dto.BestellungResponse;
+import com.example.ecommerce.model.Benutzer;
+import com.example.ecommerce.model.BestellPosition;
+import com.example.ecommerce.model.BestellStatus;
+import com.example.ecommerce.model.Bestellung;
+import com.example.ecommerce.model.Produkt;
+import com.example.ecommerce.repository.BenutzerRepository;
+import com.example.ecommerce.repository.BestellungRepository;
+import com.example.ecommerce.repository.ProduktRepository;
+
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.transaction.Transactional;
+
+@Service
+public class BestellungService {
+
+	private final BestellungRepository bestellungRepository;
+	private final ProduktRepository produktRepository;
+	private final BenutzerRepository benutzerRepository;
+	
+	public BestellungService(BestellungRepository bestellungRepository,ProduktRepository produktRepository,BenutzerRepository benutzerRepository) {
+		this.bestellungRepository = bestellungRepository;
+		this.produktRepository = produktRepository;
+		this.benutzerRepository =  benutzerRepository;
+	}
+	
+
+
+	
+	
+	@Transactional 
+	public BestellungResponse bestellungAufgeben(BestellungRequest request) {
+		Bestellung bestellung = new Bestellung();
+		Benutzer benutzer = aktuellerBenutzer();
+		bestellung.setBenutzer(benutzer);
+		bestellung.setBestelltAm( LocalDateTime.now());
+		bestellung.setStatus(BestellStatus.NEU);
+		
+		BigDecimal gesamtpreis = BigDecimal.ZERO;
+		
+		for(BestellPositionRequest posReq: request.positionen()) {
+			Produkt produkt = produktRepository.findById(posReq.produktId()).orElseThrow(()->new EntityNotFoundException("Produkt nicht gefunden"));
+			if(produkt.getLagerbestand()< posReq.menge()) {
+				throw new IllegalArgumentException("Nicht genügend Lagerbestand für: " + produkt.getName());
+			}
+			produkt.setLagerbestand(produkt.getLagerbestand()-posReq.menge());
+			produktRepository.save(produkt);
+			
+			BestellPosition pos = new BestellPosition();
+			pos.setProdukt(produkt);
+			pos.setMenge(posReq.menge());
+			pos.setEinzelpreis(produkt.getPreis());
+			bestellung.addPosition(pos);
+			
+			gesamtpreis = gesamtpreis.add(produkt.getPreis().multiply(BigDecimal.valueOf(posReq.menge())));
+			
+		}
+		bestellung.setGesamtpreis(gesamtpreis);
+		
+		return toResponse(bestellungRepository.save(bestellung));
+	
+	}
+	
+	@Transactional
+	public BestellungResponse statusAendern(int id, BestellStatus neuerStatus) {
+	    Bestellung bestellung = bestellungRepository.findById(id)
+	            .orElseThrow(() -> new EntityNotFoundException("Bestellung mit ID " + id + " nicht gefunden"));
+
+	    if (neuerStatus == BestellStatus.STORNIERT && bestellung.getStatus() != BestellStatus.STORNIERT) {
+	        for (BestellPosition pos : bestellung.getPositionen()) {
+	            Produkt produkt = pos.getProdukt();
+	            produkt.setLagerbestand(produkt.getLagerbestand() + pos.getMenge());
+	            produktRepository.save(produkt);
+	        }
+	    }
+
+	    bestellung.setStatus(neuerStatus);
+	    return toResponse(bestellungRepository.save(bestellung));
+	}
+
+
+	
+	
+	
+	
+	public List<BestellungResponse> meineBestellungen() {
+	    return bestellungRepository.findByBenutzerOrderByBestelltAmDesc(aktuellerBenutzer())
+	            .stream()
+	            .map(this::toResponse)
+	            .toList();
+	}
+
+	
+	
+	private Benutzer aktuellerBenutzer() {
+	    String username = SecurityContextHolder.getContext().getAuthentication().getName();
+	    return benutzerRepository.findByUsername(username)
+	            .orElseThrow(() -> new EntityNotFoundException("Benutzer nicht gefunden"));
+	}
+	
+	
+	
+	private BestellungResponse toResponse(Bestellung b) {
+	    List<BestellPositionResponse> posResponses = b.getPositionen().stream()
+	            .map(pos -> new BestellPositionResponse(
+	                    pos.getProdukt().getId(),
+	                    pos.getProdukt().getName(),
+	                    pos.getMenge(),
+	                    pos.getEinzelpreis(),
+	                    pos.getEinzelpreis().multiply(BigDecimal.valueOf(pos.getMenge()))
+	            ))
+	            .toList();
+
+	    return new BestellungResponse(
+	            b.getId(),
+	            b.getBenutzer().getUsername(),
+	            b.getBestelltAm(),
+	            b.getStatus(),
+	            b.getGesamtpreis(),
+	            posResponses
+	    );
+	}
+
+	
+	
+	
+	
+}
