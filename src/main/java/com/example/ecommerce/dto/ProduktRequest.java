@@ -11,8 +11,8 @@ public record ProduktRequest(
 		@NotBlank(message = "Produktname darf nicht leer sein") String name,
 		String beschreibung,
 		@NotNull(message = "Preis ist erforderlich") @DecimalMin(value = "0.01", message = "Preis muss mindestens 0.01 sein") BigDecimal preis,
-		@Min(value = 0, message = "Lagerbestand darf nicht negativ sein") int lagerbestand
-		
+		@Min(value = 0, message = "Lagerbestand darf nicht negativ sein") int lagerbestand,
+		String bildUrl
 		) {
 
 }

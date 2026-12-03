@@ -39,9 +39,9 @@ public class DataInitializer implements CommandLineRunner {
         }
 
         if (produktRepository.count() == 0) {
-            produktRepository.save(new Produkt("Mechanical Keyboard", "RGB Tastatur mit taktilen Switches", new BigDecimal("129.99"), 15));
-            produktRepository.save(new Produkt("Wireless Maus", "Ergonomische Funkmaus mit USB-C", new BigDecimal("49.90"), 30));
-            produktRepository.save(new Produkt("USB-C Hub", "7-in-1 Adapter mit HDMI und Ethernet", new BigDecimal("34.50"), 5));
+            produktRepository.save(new Produkt("Mechanical Keyboard", "RGB Tastatur mit taktilen Switches", new BigDecimal("129.99"), 15,"/images/keyboard.png"));
+            produktRepository.save(new Produkt("Wireless Maus", "Ergonomische Funkmaus mit USB-C", new BigDecimal("49.90"), 30,"/images/maus.png"));
+            produktRepository.save(new Produkt("USB-C Hub", "7-in-1 Adapter mit HDMI und Ethernet", new BigDecimal("34.50"), 5,"/images/hub.png"));
         }
     }
 }

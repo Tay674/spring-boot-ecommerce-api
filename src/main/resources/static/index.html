@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>NothingRealToBuy – Der Shop für absolut nichts Echtes</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --accent: #10b981;
+            --danger: #ef4444;
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text: #1e293b;
+            --muted: #64748b;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 0;
+        }
+        header {
+            background: linear-gradient(135deg, #0f172a, #1e293b);
+            color: white;
+            padding: 16px 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+        }
+        .brand h1 {
+            margin: 0;
+            font-size: 22px;
+            letter-spacing: 0.5px;
+        }
+        .brand span {
+            font-size: 12px;
+            color: #94a3b8;
+        }
+        .nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        button {
+            border: none;
+            border-radius: 6px;
+            padding: 9px 14px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-dark); }
+        .btn-accent { background: var(--accent); color: white; }
+        .btn-accent:hover { background: #059669; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-danger:hover { background: #dc2626; }
+        .btn-outline { background: rgba(255,255,255,0.12); color: white; }
+        .btn-outline:hover { background: rgba(255,255,255,0.22); }
+
+        .container {
+            max-width: 1200px;
+            margin: 28px auto;
+            padding: 0 20px;
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 24px;
+        }
+        @media (max-width: 850px) {
+            .container { grid-template-columns: 1fr; }
+        }
+        .panel {
+            background: var(--card);
+            border-radius: 12px;
+            padding: 22px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            margin-bottom: 24px;
+        }
+        .panel h2 {
+            margin-top: 0;
+            font-size: 19px;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 10px;
+        }
+        input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 14px;
+            margin-bottom: 10px;
+            font-family: inherit;
+        }
+        input:focus { outline: none; border-color: var(--primary); }
+
+        .produkt-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+            gap: 16px;
+            margin-top: 16px;
+        }
+        .produkt-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            background: #f8fafc;
+        }
+        .produkt-card h3 { margin: 0 0 6px 0; font-size: 17px; }
+        .produkt-card p { margin: 0 0 12px 0; font-size: 13px; color: var(--muted); }
+        .preis-zeile {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .preis { font-size: 18px; font-weight: bold; color: var(--primary); }
+        .bestand { font-size: 12px; background: #e2e8f0; padding: 3px 8px; border-radius: 10px; }
+
+        .warenkorb-item, .bestellung-card {
+            border-bottom: 1px solid #e2e8f0;
+            padding: 10px 0;
+        }
+        .warenkorb-item:last-child, .bestellung-card:last-child { border-bottom: none; }
+        .warenkorb-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .gesamt-zeile {
+            display: flex;
+            justify-content: space-between;
+            font-size: 18px;
+            font-weight: bold;
+            margin: 16px 0;
+            padding-top: 12px;
+            border-top: 2px solid #e2e8f0;
+        }
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #0f172a;
+            color: white;
+            padding: 12px 18px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            display: none;
+            z-index: 1000;
+        }
+        .badge-status {
+            font-size: 11px;
+            font-weight: bold;
+            padding: 3px 8px;
+            border-radius: 10px;
+            background: #dbeafe;
+            color: #1e40af;
+        }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="brand">
+        <h1>NothingRealToBuy</h1>
+        <span>Garantiert 100 % virtuelle Produkte – Bezahlen mit Luft &amp; Liebe</span>
+    </div>
+    <div class="nav-actions" id="userNav"></div>
+</header>
+
+<div class="container">
+    <!-- Linke Spalte: Produktkatalog + Admin-Bereich -->
+    <div>
+        <div class="panel hidden" id="adminPanel">
+            <h2>Admin-Bereich: Neues Produkt einstellen</h2>
+            <input type="text" id="prodName" placeholder="Produktname (z. B. Unsichtbare Kaffeetasse)">
+            <input type="text" id="prodBeschreibung" placeholder="Beschreibung">
+            <div style="display:flex; gap:10px;">
+                <input type="number" step="0.01" id="prodPreis" placeholder="Preis in € (z. B. 19.99)">
+                <input type="number" id="prodBestand" placeholder="Lagerbestand (z. B. 25)">
+            </div>
+            <button class="btn-primary" onclick="produktAnlegen()">Produkt veröffentlichen</button>
+        </div>
+
+        <div class="panel">
+            <h2>Produktkatalog</h2>
+            <input type="text" id="suchFeld" placeholder="Nach Produkten suchen..." oninput="ladeProdukte()">
+            <div class="produkt-grid" id="produktGrid"></div>
+        </div>
+
+        <div class="panel hidden" id="bestellungenPanel">
+            <h2>Meine Bestellungen</h2>
+            <div id="bestellungenListe"></div>
+        </div>
+    </div>
+
+    <!-- Rechte Spalte: Login/Registrierung ODER Warenkorb -->
+    <div>
+        <div class="panel" id="authPanel">
+            <h2 id="authTitel">Anmelden</h2>
+            <input type="text" id="authUsername" placeholder="Benutzername (z. B. admin)">
+            <input type="email" id="authEmail" class="hidden" placeholder="E-Mail-Adresse">
+            <input type="password" id="authPassword" placeholder="Passwort (z. B. admin123)">
+            <button class="btn-primary" style="width:100%;" onclick="authAbsenden()" id="authBtn">Einloggen</button>
+            <p style="text-align:center; margin-bottom:0; font-size:13px;">
+                <a href="#" onclick="authModusWechseln(); return false;" id="authSwitchText">Noch kein Konto? Jetzt registrieren</a>
+            </p>
+        </div>
+
+        <div class="panel hidden" id="warenkorbPanel">
+            <h2>Mein Warenkorb</h2>
+            <div id="warenkorbItems"></div>
+            <div class="gesamt-zeile">
+                <span>Gesamt:</span>
+                <span id="warenkorbGesamt">0,00 €</span>
+            </div>
+            <button class="btn-accent" style="width:100%;" onclick="checkoutAusfuehren()">Jetzt verbindlich nichts kaufen</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+    let registrierungsModus = false;
+
+    function zeigeToast(text, fehler = false) {
+        const t = document.getElementById('toast');
+        t.textContent = text;
+        t.style.background = fehler ? '#dc2626' : '#0f172a';
+        t.style.display = 'block';
+        setTimeout(() => t.style.display = 'none', 3200);
+    }
+
+    function getToken() { return localStorage.getItem('nrtb_token'); }
+    function getUsername() { return localStorage.getItem('nrtb_user'); }
+    function getRolle() { return localStorage.getItem('nrtb_rolle'); }
+
+    function authHeaders() {
+        const token = getToken();
+        return token ? { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }
+                     : { 'Content-Type': 'application/json' };
+    }
+
+    function authModusWechseln() {
+        registrierungsModus = !registrierungsModus;
+        document.getElementById('authTitel').textContent = registrierungsModus ? 'Registrieren' : 'Anmelden';
+        document.getElementById('authBtn').textContent = registrierungsModus ? 'Konto erstellen' : 'Einloggen';
+        document.getElementById('authSwitchText').textContent = registrierungsModus
+            ? 'Bereits ein Konto? Zum Login' : 'Noch kein Konto? Jetzt registrieren';
+        document.getElementById('authEmail').classList.toggle('hidden', !registrierungsModus);
+    }
+
+    async function authAbsenden() {
+        const username = document.getElementById('authUsername').value.trim();
+        const email = document.getElementById('authEmail').value.trim();
+        const password = document.getElementById('authPassword').value;
+
+        const url = registrierungsModus ? '/api/auth/register' : '/api/auth/login';
+        const body = registrierungsModus ? { username, email, password } : { username, password };
+
+        const res = await fetch(url, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify(body)
+			});
+			const daten = await res.json();
+			if (res.ok) {
+			localStorage.setItem('nrtb_token', daten.token);
+			localStorage.setItem('nrtb_user', daten.username);
+			localStorage.setItem('nrtb_rolle', daten.rolle);
+			zeigeToast('Willkommen bei NothingRealToBuy, ' + daten.username + '!');
+			ansichtAktualisieren();
+			} else {
+			zeigeToast(daten.fehler || daten.username || daten.email || daten.password || 'Anmeldung fehlgeschlagen', true);
+			}
+			}
+			function ausloggen() {
+			localStorage.removeItem('nrtb_token');
+			localStorage.removeItem('nrtb_user');
+			localStorage.removeItem('nrtb_rolle');
+			zeigeToast('Erfolgreich abgemeldet');
+			ansichtAktualisieren();
+			}
+			function ansichtAktualisieren() {
+			const eingeloggt = !!getToken();
+			const istAdmin = getRolle() === 'ADMIN';
+			document.getElementById('authPanel').classList.toggle('hidden', eingeloggt);
+			document.getElementById('warenkorbPanel').classList.toggle('hidden', !eingeloggt);
+			document.getElementById('bestellungenPanel').classList.toggle('hidden', !eingeloggt);
+			document.getElementById('adminPanel').classList.toggle('hidden', !istAdmin);
+			const nav = document.getElementById('userNav');
+			if (eingeloggt) {
+			    nav.innerHTML = `<span>Hallo, <strong>${getUsername()}</strong> (${getRolle()})</span>
+			                     <button class="btn-outline" onclick="ausloggen()">Abmelden</button>`;
+			    ladeWarenkorb();
+			    ladeBestellungen();
+			} else {
+			    nav.innerHTML = `<a href="/swagger-ui.html" target="_blank" style="color:#94a3b8; font-size:13px;">API-Docs</a>`;
+			}
+
+			ladeProdukte();
+			}
+			async function ladeProdukte() {
+			    const suche = document.getElementById('suchFeld').value.trim();
+			    const url = suche ? '/api/produkte?size=50&suche=' + encodeURIComponent(suche) : '/api/produkte?size=50';
+			    const res = await fetch(url);
+			    const page = await res.json();
+
+			    const grid = document.getElementById('produktGrid');
+			    grid.innerHTML = '';
+
+			    const fallbackSvg = "data:image/svg+xml;utf8,<svg xmlns='http://w3.org' width='300' height='160' viewBox='0 0 300 160'><rect width='300' height='160' fill='%23e2e8f0'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' fill='%2364748b' font-family='sans-serif' font-size='16'>NothingRealToBuy</text></svg>";
+
+			    page.content.forEach(p => {
+			        const card = document.createElement('div');
+			        card.className = 'produkt-card';
+			        const ausverkauft = p.lagerbestand <= 0;
+			        const wenigBestand = p.lagerbestand > 0 && p.lagerbestand <= 5;
+
+			        const badgeFarbe = ausverkauft ? 'background:#fee2e2; color:#b91c1c;'
+			                         : (wenigBestand ? 'background:#fef3c7; color:#b45309;'
+			                                         : 'background:#dcfce7; color:#15803d;');
+			        const badgeText = ausverkauft ? 'Ausverkauft'
+			                        : (wenigBestand ? 'Nur noch ' + p.lagerbestand + ' Stück!'
+			                                        : 'Auf Lager (' + p.lagerbestand + ')');
+
+			        const bildSrc = (p.bildUrl && p.bildUrl.trim() !== '') ? p.bildUrl : fallbackSvg;
+
+			        card.innerHTML =
+			            '<div>' +
+			                '<div style="position:relative; margin-bottom:12px;">' +
+			                    '<img src="' + bildSrc + '" onerror="this.src=\'' + fallbackSvg + '\'" ' +
+			                         'style="width:100%; height:140px;object-fit: contain; background: #ffffff; border-radius:8px; background:#e2e8f0;">' +
+			                    '<span style="position:absolute; top:8px; right:8px; font-size:11px; font-weight:bold; padding:4px 8px; border-radius:12px; ' + badgeFarbe + '">' +
+			                        badgeText +
+			                    '</span>' +
+			                '</div>' +
+			                '<h3 style="margin:0 0 6px 0; font-size:17px;">' + p.name + '</h3>' +
+			                '<p style="margin:0 0 14px 0; font-size:13px; color:#64748b; min-height:36px;">' + (p.beschreibung || 'Keine Beschreibung vorhanden.') + '</p>' +
+			            '</div>' +
+			            '<div>' +
+			                '<div style="font-size:20px; font-weight:bold; color:#2563eb; margin-bottom:10px;">' +
+			                    Number(p.preis).toFixed(2) + ' €' +
+			                '</div>' +
+			                '<button class="btn-primary" style="width:100%;" ' + (ausverkauft ? 'disabled' : '') +
+			                        ' onclick="inDenWarenkorb(' + p.id + ')">' +
+			                    (ausverkauft ? 'Nicht verfügbar' : '+ In den Warenkorb') +
+			                '</button>' +
+			            '</div>';
+
+			        grid.appendChild(card);
+			    });
+			}
+
+			async function ladeWarenkorb() {
+			        const res = await fetch('/api/warenkorb', { headers: authHeaders() });
+			        if (!res.ok) return;
+			        const wk = await res.json();
+
+			        const container = document.getElementById('warenkorbItems');
+			        container.innerHTML = wk.items.length === 0 ? '<p style="color:#64748b;">Dein Warenkorb ist noch leer.</p>' : '';
+
+			        wk.items.forEach(item => {
+			            const div = document.createElement('div');
+			            div.className = 'warenkorb-item';
+			            div.innerHTML =
+			                '<div>' +
+			                    '<strong>' + item.produktName + '</strong><br>' +
+			                    '<small>' + item.menge + ' × ' + Number(item.einzelpreis).toFixed(2) + ' € = ' + Number(item.zwischensumme).toFixed(2) + ' €</small>' +
+			                '</div>' +
+			                '<button class="btn-danger" onclick="ausWarenkorbEntfernen(' + item.produktId + ')">×</button>';
+			            container.appendChild(div);
+			        });
+
+			        document.getElementById('warenkorbGesamt').textContent = Number(wk.gesamtpreis).toFixed(2) + ' €';
+			    }
+
+			    async function ausWarenkorbEntfernen(produktId) {
+			        const res = await fetch('/api/warenkorb/items/' + produktId, {
+			            method: 'DELETE',
+			            headers: authHeaders()
+			        });
+			        if (res.ok) {
+			            ladeWarenkorb();
+			        }
+			    }
+
+			    async function checkoutAusfuehren() {
+			        const res = await fetch('/api/bestellungen/checkout', {
+			            method: 'POST',
+			            headers: authHeaders()
+			        });
+			        const daten = await res.json();
+			        if (res.ok) {
+			            zeigeToast('Bestellung #' + daten.id + ' erfolgreich aufgegeben!');
+			            ladeWarenkorb();
+			            ladeBestellungen();
+			            ladeProdukte();
+			        } else {
+			            zeigeToast(daten.fehler || 'Checkout fehlgeschlagen', true);
+			        }
+			    }
+
+			    async function ladeBestellungen() {
+			        const res = await fetch('/api/bestellungen/meine', { headers: authHeaders() });
+			        if (!res.ok) return;
+			        const liste = await res.json();
+
+			        const container = document.getElementById('bestellungenListe');
+			        container.innerHTML = liste.length === 0 ? '<p style="color:#64748b;">Noch keine Bestellungen aufgegeben.</p>' : '';
+
+			        liste.forEach(b => {
+			            const div = document.createElement('div');
+			            div.className = 'bestellung-card';
+			            const artikelText = b.positionen.map(p => p.menge + '× ' + p.produktName).join(', ');
+			            div.innerHTML =
+			                '<div style="display:flex; justify-content:space-between; align-items:center;">' +
+			                    '<strong>Bestellung #' + b.id + '</strong>' +
+			                    '<span class="badge-status">' + b.status + '</span>' +
+			                '</div>' +
+			                '<div style="font-size:13px; color:#64748b; margin:4px 0;">' + artikelText + '</div>' +
+			                '<div style="font-weight:bold;">Gesamt: ' + Number(b.gesamtpreis).toFixed(2) + ' €</div>';
+			            container.appendChild(div);
+			        });
+			    }
+
+			    async function produktAnlegen() {
+			        const body = {
+			            name: document.getElementById('prodName').value,
+			            beschreibung: document.getElementById('prodBeschreibung').value,
+			            preis: parseFloat(document.getElementById('prodPreis').value),
+			            lagerbestand: parseInt(document.getElementById('prodBestand').value)
+			        };
+			        const res = await fetch('/api/produkte', {
+			            method: 'POST',
+			            headers: authHeaders(),
+			            body: JSON.stringify(body)
+			        });
+			        const daten = await res.json();
+			        if (res.ok) {
+			            zeigeToast('Produkt "' + daten.name + '" angelegt!');
+			            document.getElementById('prodName').value = '';
+			            document.getElementById('prodBeschreibung').value = '';
+			            document.getElementById('prodPreis').value = '';
+			            document.getElementById('prodBestand').value = '';
+			            ladeProdukte();
+			        } else {
+			            zeigeToast(daten.fehler || daten.name || daten.preis || 'Fehler beim Anlegen', true);
+			        }
+			    }
+
+			    ansichtAktualisieren();
+			</script>
+			</body>
+			</html>
+
+			

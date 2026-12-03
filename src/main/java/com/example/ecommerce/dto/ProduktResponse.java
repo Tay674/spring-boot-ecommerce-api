@@ -7,6 +7,7 @@ public record ProduktResponse(
 		String name,
 		String beschreibung, 
 		BigDecimal preis, 
-		int lagerbestand) {
+		int lagerbestand,
+		String bildUrl) {
 
 }

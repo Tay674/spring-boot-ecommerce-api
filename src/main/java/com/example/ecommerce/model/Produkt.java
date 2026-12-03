@@ -28,14 +28,17 @@ public class Produkt {
 	@Column(nullable = false)
 	private int lagerbestand;
 	
+	private String bildUrl;
+	
 	
 public Produkt() {}
 
-	public Produkt( String name, String beschreibung, BigDecimal preis,int lagerbestand) {
+	public Produkt( String name, String beschreibung, BigDecimal preis,int lagerbestand,String bildUrl) {
 		this.name = name;
 		this.beschreibung = beschreibung;
 		this.preis = preis;
 		this.lagerbestand = lagerbestand;
+		this.bildUrl = bildUrl;
 	}
 
 
@@ -86,6 +89,12 @@ public Produkt() {}
 		this.lagerbestand = lagerbestand;
 	}
 	
+	public void setBildUrl(String bildUrl) {
+		this.bildUrl = bildUrl;
+	}
 	
+	public String getBildUrl() {
+		return bildUrl;
+	}
 
 }

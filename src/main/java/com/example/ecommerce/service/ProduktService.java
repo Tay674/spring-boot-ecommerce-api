@@ -33,7 +33,7 @@ public class ProduktService {
 	}
 	
 	public ProduktResponse neuesProdukt(ProduktRequest request) {
-	    Produkt produkt = new Produkt(request.name(), request.beschreibung(), request.preis(), request.lagerbestand());
+	    Produkt produkt = new Produkt(request.name(), request.beschreibung(), request.preis(), request.lagerbestand(),request.bildUrl());
 	    return toResponse(produktRepository.save(produkt));
 	}
 
@@ -45,6 +45,7 @@ public class ProduktService {
 	    produkt.setBeschreibung(request.beschreibung());
 	    produkt.setPreis(request.preis());
 	    produkt.setLagerbestand(request.lagerbestand());
+	    produkt.setBildUrl(request.bildUrl());
 	    return toResponse(produktRepository.save(produkt));
 	}
 
@@ -66,7 +67,8 @@ public class ProduktService {
 	        p.getName(),
 	        p.getBeschreibung(),
 	        p.getPreis(),
-	        p.getLagerbestand()
+	        p.getLagerbestand(),
+	        p.getBildUrl()
 	    );
 	}
 
