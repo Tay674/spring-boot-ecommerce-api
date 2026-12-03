@@ -19,6 +19,7 @@ import com.example.ecommerce.dto.ProduktRequest;
 import com.example.ecommerce.dto.ProduktResponse;
 import com.example.ecommerce.service.ProduktService;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 
@@ -26,6 +27,7 @@ import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/produkte")
+@Tag(name = "3. Bestellungen", description = "Bestellungen aufgeben, Historie abrufen und Status verwalten")
 public class ProduktController {
 	
 	private ProduktService produktService;

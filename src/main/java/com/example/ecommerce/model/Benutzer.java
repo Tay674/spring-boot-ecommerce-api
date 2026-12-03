@@ -31,6 +31,9 @@ private Rolle rolle;
 
 
 
+public Benutzer() {
+}
+
 public Benutzer(String username, String email,String password,Rolle rolle) {
 	this.username = username;
 	this.email = email;
@@ -103,3 +106,9 @@ public void setRolle(Rolle rolle) {
 
 
 }
+
+
+
+
+
+

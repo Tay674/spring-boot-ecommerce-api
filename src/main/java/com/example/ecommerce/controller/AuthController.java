@@ -15,8 +15,11 @@ import com.example.ecommerce.dto.LoginRequest;
 import com.example.ecommerce.dto.RegisterRequest;
 import com.example.ecommerce.service.AuthService;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 @RestController
 @RequestMapping("/api/auth")
+@Tag(name = "1. Authentifizierung", description = "Registrierung und JWT-Login")
 public class AuthController {
 
 	private final AuthService authService ;

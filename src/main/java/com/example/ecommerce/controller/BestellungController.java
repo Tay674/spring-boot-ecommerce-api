@@ -20,10 +20,12 @@ import com.example.ecommerce.dto.BestellungResponse;
 import com.example.ecommerce.model.BestellStatus;
 import com.example.ecommerce.service.BestellungService;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/bestellungen")
+@Tag(name = "2. Produktkatalog", description = "Produkte durchsuchen (öffentlich) und verwalten (Admin)")
 public class BestellungController {
 
 	private final BestellungService bestellungService;

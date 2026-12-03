@@ -1,6 +1,5 @@
 package com.example.ecommerce.service;
 
-import java.math.BigDecimal;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -19,10 +18,14 @@ public class ProduktService {
 	private ProduktRepository produktRepository;
 	
 	
+	public ProduktService(ProduktRepository produktRepository) {
+		this.produktRepository = produktRepository;
+	}
+	
 
 	public Page<ProduktResponse> alleProdukte(String suche,Pageable pageable){
 		if(suche != null && !suche.isBlank()) {
-			produktRepository.findByNameContainingIgnoreCase(suche.trim(), pageable).map(this::toResponse);	
+			return produktRepository.findByNameContainingIgnoreCase(suche.trim(), pageable).map(this::toResponse);	
 		}
 			return produktRepository.findAll(pageable).map(this::toResponse);
 		
@@ -30,16 +33,21 @@ public class ProduktService {
 	}
 	
 	public ProduktResponse neuesProdukt(ProduktRequest request) {
-		Produkt produkt = new Produkt("Produkt1", "Test Produkt", BigDecimal.valueOf(999.99),5);
-			return toResponse(produkt);
+	    Produkt produkt = new Produkt(request.name(), request.beschreibung(), request.preis(), request.lagerbestand());
+	    return toResponse(produktRepository.save(produkt));
 	}
-	
+
 	
 	public ProduktResponse updateProdukt(int id, ProduktRequest request) {
-		produktRepository.findById(id).orElseThrow(() -> new EntityNotFoundException());
-		Produkt produkt = new Produkt(request.name(), request.beschreibung(), request.preis(),request.lagerbestand());
-		return toResponse(produkt);
+	    Produkt produkt = produktRepository.findById(id)
+	            .orElseThrow(() -> new EntityNotFoundException("Produkt mit ID " + id + " nicht gefunden"));
+	    produkt.setName(request.name());
+	    produkt.setBeschreibung(request.beschreibung());
+	    produkt.setPreis(request.preis());
+	    produkt.setLagerbestand(request.lagerbestand());
+	    return toResponse(produktRepository.save(produkt));
 	}
+
 	
 	
 	public void deleteProdukt(int id) {
