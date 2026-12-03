@@ -16,9 +16,11 @@ import com.example.ecommerce.model.BestellPosition;
 import com.example.ecommerce.model.BestellStatus;
 import com.example.ecommerce.model.Bestellung;
 import com.example.ecommerce.model.Produkt;
+import com.example.ecommerce.model.Warenkorb;
 import com.example.ecommerce.repository.BenutzerRepository;
 import com.example.ecommerce.repository.BestellungRepository;
 import com.example.ecommerce.repository.ProduktRepository;
+import com.example.ecommerce.repository.WarenkorbRepository;
 
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.transaction.Transactional;
@@ -29,11 +31,13 @@ public class BestellungService {
 	private final BestellungRepository bestellungRepository;
 	private final ProduktRepository produktRepository;
 	private final BenutzerRepository benutzerRepository;
+	private final WarenkorbRepository warenkorbRepository;
 	
-	public BestellungService(BestellungRepository bestellungRepository,ProduktRepository produktRepository,BenutzerRepository benutzerRepository) {
+	public BestellungService(BestellungRepository bestellungRepository,ProduktRepository produktRepository,BenutzerRepository benutzerRepository,WarenkorbRepository warenkorbRepository) {
 		this.bestellungRepository = bestellungRepository;
 		this.produktRepository = produktRepository;
 		this.benutzerRepository =  benutzerRepository;
+		this.warenkorbRepository = warenkorbRepository;
 	}
 	
 
@@ -100,6 +104,28 @@ public class BestellungService {
 	            .stream()
 	            .map(this::toResponse)
 	            .toList();
+	}
+	
+	
+	
+	
+	
+	@Transactional public BestellungResponse checkout() {
+		Benutzer benutzer = aktuellerBenutzer();
+		Warenkorb warenkorb = warenkorbRepository.findByBenutzer(benutzer).orElseThrow(() -> new IllegalArgumentException("Warenkorb ist leer"));
+		if (warenkorb.getItems().isEmpty()) throw new IllegalArgumentException("Warenkorb ist leer") ; 
+		
+		List<BestellPositionRequest> positionen = warenkorb.getItems().stream()
+		        .map(i -> new BestellPositionRequest(i.getProdukt().getId(), i.getMenge()))
+		        .toList();
+
+			warenkorb.getItems().stream().map(i -> new BestellPositionRequest(i.getProdukt().getId(), i.getMenge())).toList();
+			
+			BestellungResponse response = bestellungAufgeben(new BestellungRequest(positionen));
+			warenkorb.getItems().clear();
+			warenkorbRepository.save(warenkorb);
+			
+			return response;
 	}
 
 	

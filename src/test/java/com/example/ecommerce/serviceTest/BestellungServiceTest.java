@@ -31,6 +31,7 @@ import com.example.ecommerce.model.Rolle;
 import com.example.ecommerce.repository.BenutzerRepository;
 import com.example.ecommerce.repository.BestellungRepository;
 import com.example.ecommerce.repository.ProduktRepository;
+import com.example.ecommerce.repository.WarenkorbRepository;
 import com.example.ecommerce.service.BestellungService;
 
 
@@ -45,6 +46,9 @@ public class BestellungServiceTest {
 
     @Mock
     private BenutzerRepository benutzerRepository;
+    
+    @Mock 
+    private WarenkorbRepository warenkorbRepository;
 
     @InjectMocks
     private BestellungService bestellungService;

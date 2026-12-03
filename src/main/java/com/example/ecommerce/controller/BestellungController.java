@@ -54,7 +54,10 @@ public class BestellungController {
 	}
 	
 	
-	
+	@PostMapping("/checkout")
+	@ResponseStatus(HttpStatus.CREATED)
+	public BestellungResponse checkout() { 
+		return bestellungService.checkout(); }
 	
 	
 }
