@@ -58,6 +58,13 @@ public class BestellungController {
 	@ResponseStatus(HttpStatus.CREATED)
 	public BestellungResponse checkout() { 
 		return bestellungService.checkout(); }
+
+
+	@GetMapping("/alle")
+	@PreAuthorize("hasRole('ADMIN')")
+	public List<BestellungResponse> alleBestellungen(){
+		return bestellungService.alleBestellungen();
+	}
 	
 	
 }

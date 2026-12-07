@@ -81,9 +81,15 @@ function ansichtAktualisieren() {
     document.getElementById('warenkorbPanel').classList.toggle('hidden', !eingeloggt);
     document.getElementById('bestellungenPanel').classList.toggle('hidden', !eingeloggt);
     document.getElementById('adminPanel').classList.toggle('hidden', !istAdmin);
+    document.getElementById('adminBestellungenPanel').classList.toggle('hidden', !istAdmin);
 
     const nav = document.getElementById('userNav');
     if (eingeloggt) {
+
+        if (istAdmin) {
+         ladeAlleBestellungen();
+                }
+
         nav.innerHTML =
             '<span>Hallo, <strong>' + escapeHtml(getUsername()) + '</strong> (' + escapeHtml(getRolle()) + ')</span>' +
             '<button class="btn-outline" onclick="ausloggen()">Abmelden</button>';
@@ -218,6 +224,10 @@ async function checkoutAusfuehren() {
         zeigeToast('Bestellung #' + daten.id + ' erfolgreich aufgegeben!');
         ladeWarenkorb();
         ladeBestellungen();
+        if (getRolle() === 'ADMIN') {
+    ladeAlleBestellungen();
+}
+
         ladeProdukte();
     } else {
         zeigeToast(daten.fehler || 'Checkout fehlgeschlagen', true);

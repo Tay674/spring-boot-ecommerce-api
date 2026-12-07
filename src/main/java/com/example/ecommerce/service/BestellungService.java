@@ -128,6 +128,14 @@ public class BestellungService {
 			return response;
 	}
 
+
+
+	public List<BestellungResponse> alleBestellungen(){
+		return bestellungRepository.findAllByOrderByBestelltAmDesc()
+				.stream()
+				.map(this::toResponse)
+				.toList();
+	}
 	
 	
 	private Benutzer aktuellerBenutzer() {
@@ -151,7 +159,7 @@ public class BestellungService {
 
 	    return new BestellungResponse(
 	            b.getId(),
-	            b.getBenutzer().getUsername(),
+	            b.getBenutzer().getId(),
 	            b.getBestelltAm(),
 	            b.getStatus(),
 	            b.getGesamtpreis(),

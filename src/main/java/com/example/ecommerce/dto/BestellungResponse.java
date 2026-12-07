@@ -8,7 +8,7 @@ import com.example.ecommerce.model.BestellStatus;
 
 public record BestellungResponse(
 		int id, 
-		String benutzername, 
+		int kundeId,
 		LocalDateTime bestelltAm,
 		BestellStatus status,
 		BigDecimal gesamtpreis,

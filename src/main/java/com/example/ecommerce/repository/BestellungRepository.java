@@ -9,4 +9,8 @@ import com.example.ecommerce.model.Bestellung;
 
 public interface BestellungRepository extends JpaRepository<Bestellung, Integer>{
 	List<Bestellung> findByBenutzerOrderByBestelltAmDesc(Benutzer benutzer);
+
+	List<Bestellung> findAllByOrderByBestelltAmDesc();
+	
+
 }

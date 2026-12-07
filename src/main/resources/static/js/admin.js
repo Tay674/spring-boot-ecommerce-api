@@ -85,3 +85,57 @@ async function produktLoeschen(id, name) {
         zeigeToast('Produkt konnte nicht gelöscht werden (evtl. schon bestellt).', true);
     }
 }
+
+
+async function ladeAlleBestellungen() {
+    const res = await fetch('/api/bestellungen/alle', { headers: authHeaders() });
+    if (!res.ok) return;
+    const liste = await res.json();
+
+    const container = document.getElementById('adminBestellungenListe');
+    container.innerHTML = liste.length === 0 ? '<p style="color:#64748b;">Noch keine Kundenbestellungen vorhanden.</p>' : '';
+
+    const statusOptionen = ['NEU', 'BEZAHLT', 'VERSENDET', 'STORNIERT'];
+
+    liste.forEach(b => {
+        const div = document.createElement('div');
+        div.className = 'bestellung-card';
+        const artikelText = b.positionen.map(p => p.menge + '× ' + escapeHtml(p.produktName)).join(', ');
+
+        const optionsHtml = statusOptionen.map(st =>
+            '<option value="' + st + '"' + (b.status === st ? ' selected' : '') + '>' + st + '</option>'
+        ).join('');
+
+        div.innerHTML =
+            '<div class="bestellung-header">' +
+                '<div>' +
+                    '<strong>Bestellung #' + Number(b.id) + '</strong> ' +
+                    '<span style="font-size:12px; color:#64748b;">(Kunde-ID: ' + Number(b.kundeId) + ')</span>' +
+                '</div>' +
+                '<select class="status-select" onchange="bestellStatusAendern(' + Number(b.id) + ', this.value)">' +
+                    optionsHtml +
+                '</select>' +
+            '</div>' +
+            '<div class="bestellung-artikel">' + artikelText + '</div>' +
+            '<div class="bestellung-summe">Gesamt: ' + Number(b.gesamtpreis).toFixed(2) + ' €</div>';
+
+        container.appendChild(div);
+    });
+}
+
+async function bestellStatusAendern(id, neuerStatus) {
+    const res = await fetch('/api/bestellungen/' + id + '/status?status=' + encodeURIComponent(neuerStatus), {
+        method: 'PATCH',
+        headers: authHeaders()
+    });
+
+    if (res.ok) {
+        zeigeToast('Status von Bestellung #' + id + ' auf ' + neuerStatus + ' gesetzt!');
+        ladeAlleBestellungen();
+        ladeBestellungen();
+        ladeProdukte(); // Aktualisiert Lagerbestand automatisch (wichtig bei STORNIERT!)
+    } else {
+        const err = await res.json();
+        zeigeToast(err.fehler || 'Status konnte nicht geändert werden', true);
+    }
+}
