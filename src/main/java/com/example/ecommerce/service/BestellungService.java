@@ -12,6 +12,7 @@ import com.example.ecommerce.dto.BestellPositionRequest;
 import com.example.ecommerce.dto.BestellPositionResponse;
 import com.example.ecommerce.dto.BestellungRequest;
 import com.example.ecommerce.dto.BestellungResponse;
+import com.example.ecommerce.dto.CheckoutRequest;
 import com.example.ecommerce.model.Benutzer;
 import com.example.ecommerce.model.BestellPosition;
 import com.example.ecommerce.model.BestellStatus;
@@ -29,175 +30,176 @@ import jakarta.transaction.Transactional;
 @Service
 public class BestellungService {
 
-	private final BestellungRepository bestellungRepository;
-	private final ProduktRepository produktRepository;
-	private final BenutzerRepository benutzerRepository;
-	private final WarenkorbRepository warenkorbRepository;
-	
-	public BestellungService(BestellungRepository bestellungRepository,ProduktRepository produktRepository,BenutzerRepository benutzerRepository,WarenkorbRepository warenkorbRepository) {
-		this.bestellungRepository = bestellungRepository;
-		this.produktRepository = produktRepository;
-		this.benutzerRepository =  benutzerRepository;
-		this.warenkorbRepository = warenkorbRepository;
-	}
-	
+    private final BestellungRepository bestellungRepository;
+    private final ProduktRepository produktRepository;
+    private final BenutzerRepository benutzerRepository;
+    private final WarenkorbRepository warenkorbRepository;
 
+    public BestellungService(BestellungRepository bestellungRepository,
+                             ProduktRepository produktRepository,
+                             BenutzerRepository benutzerRepository,
+                             WarenkorbRepository warenkorbRepository) {
+        this.bestellungRepository = bestellungRepository;
+        this.produktRepository = produktRepository;
+        this.benutzerRepository = benutzerRepository;
+        this.warenkorbRepository = warenkorbRepository;
+    }
 
-	
-	
-	@Transactional 
-	public BestellungResponse bestellungAufgeben(BestellungRequest request) {
-		Bestellung bestellung = new Bestellung();
-		Benutzer benutzer = aktuellerBenutzer();
-		bestellung.setBenutzer(benutzer);
-		bestellung.setBestelltAm( LocalDateTime.now());
-		bestellung.setStatus(BestellStatus.NEU);
-		
-		BigDecimal gesamtpreis = BigDecimal.ZERO;
-		
-		for(BestellPositionRequest posReq: request.positionen()) {
-			Produkt produkt = produktRepository.findById(posReq.produktId()).orElseThrow(()->new EntityNotFoundException("Produkt nicht gefunden"));
-			if(produkt.getLagerbestand()< posReq.menge()) {
-				throw new IllegalArgumentException("Nicht genügend Lagerbestand für: " + produkt.getName());
-			}
-			produkt.setLagerbestand(produkt.getLagerbestand()-posReq.menge());
-			produktRepository.save(produkt);
-			
-			BestellPosition pos = new BestellPosition();
-			pos.setProdukt(produkt);
-			pos.setMenge(posReq.menge());
-			pos.setEinzelpreis(produkt.getPreis());
-			bestellung.addPosition(pos);
-			
-			gesamtpreis = gesamtpreis.add(produkt.getPreis().multiply(BigDecimal.valueOf(posReq.menge())));
-			
-		}
-		bestellung.setGesamtpreis(gesamtpreis);
-		
-		return toResponse(bestellungRepository.save(bestellung));
-	
-	}
-	
-	@Transactional
-	public BestellungResponse statusAendern(int id, BestellStatus neuerStatus) {
-	    Bestellung bestellung = bestellungRepository.findById(id)
-	            .orElseThrow(() -> new EntityNotFoundException("Bestellung mit ID " + id + " nicht gefunden"));
+    @Transactional
+    public BestellungResponse bestellungAufgeben(BestellungRequest request) {
+        Bestellung gespeicherteBestellung = erstelleBestellungEntity(request);
+        return toResponse(gespeicherteBestellung);
+    }
 
-	    if (neuerStatus == BestellStatus.STORNIERT && bestellung.getStatus() != BestellStatus.STORNIERT) {
-	        for (BestellPosition pos : bestellung.getPositionen()) {
-	            Produkt produkt = pos.getProdukt();
-	            produkt.setLagerbestand(produkt.getLagerbestand() + pos.getMenge());
-	            produktRepository.save(produkt);
-	        }
-	    }
+    @Transactional
+    public BestellungResponse checkout(CheckoutRequest request) {
+        BigDecimal rabattSatz = gutscheinRabatt(request.gutschein());
+        Benutzer benutzer = aktuellerBenutzer();
 
-	    bestellung.setStatus(neuerStatus);
-	    return toResponse(bestellungRepository.save(bestellung));
-	}
+        Warenkorb warenkorb = warenkorbRepository.findByBenutzer(benutzer)
+                .orElseThrow(() -> new IllegalArgumentException("Warenkorb ist leer"));
+        if (warenkorb.getItems().isEmpty()) {
+            throw new IllegalArgumentException("Warenkorb ist leer");
+        }
 
+        List<BestellPositionRequest> positionen = warenkorb.getItems().stream()
+                .map(i -> new BestellPositionRequest(i.getProdukt().getId(), i.getMenge()))
+                .toList();
 
-	
-	
-	
-	
-	public List<BestellungResponse> meineBestellungen() {
-	    return bestellungRepository.findByBenutzerOrderByBestelltAmDesc(aktuellerBenutzer())
-	            .stream()
-	            .map(this::toResponse)
-	            .toList();
-	}
-	
-	
-	
-	
-	
-	@Transactional
-	public BestellungResponse checkout() {
-		return checkout(null);
-	}
+        Bestellung bestellung = erstelleBestellungEntity(new BestellungRequest(positionen));
 
-	@Transactional
-	public BestellungResponse checkout(String gutschein) {
-		BigDecimal rabattSatz = gutscheinRabatt(gutschein);
-		Benutzer benutzer = aktuellerBenutzer();
-		Warenkorb warenkorb = warenkorbRepository.findByBenutzer(benutzer).orElseThrow(() -> new IllegalArgumentException("Warenkorb ist leer"));
-		if (warenkorb.getItems().isEmpty()) throw new IllegalArgumentException("Warenkorb ist leer") ; 
-		
-		List<BestellPositionRequest> positionen = warenkorb.getItems().stream()
-		        .map(i -> new BestellPositionRequest(i.getProdukt().getId(), i.getMenge()))
-		        .toList();
+        if (rabattSatz != null) {
+            BigDecimal rabatt = bestellung.getGesamtpreis()
+                    .multiply(rabattSatz)
+                    .setScale(2, RoundingMode.HALF_UP);
+            bestellung.setGesamtpreis(bestellung.getGesamtpreis().subtract(rabatt));
+        }
 
-		BestellungResponse response = bestellungAufgeben(new BestellungRequest(positionen));
-		Bestellung bestellung = bestellungRepository.findById(response.id())
-				.orElseThrow(() -> new EntityNotFoundException("Gespeicherte Bestellung nicht gefunden"));
+        bestellung.setEmpfaengerName(request.empfaengerName());
+        bestellung.setStrasse(request.strasse());
+        bestellung.setPlz(request.plz());
+        bestellung.setOrt(request.ort());
+        bestellung.setZahlungsart(request.zahlungsart());
 
-		if (rabattSatz != null) {
-			BigDecimal rabatt = bestellung.getGesamtpreis()
-					.multiply(rabattSatz)
-					.setScale(2, RoundingMode.HALF_UP);
-			bestellung.setGesamtpreis(bestellung.getGesamtpreis().subtract(rabatt));
-			bestellung = bestellungRepository.save(bestellung);
-		}
+        Bestellung finalBestellung = bestellungRepository.save(bestellung);
 
-		warenkorb.getItems().clear();
-		warenkorbRepository.save(warenkorb);
+        warenkorb.getItems().clear();
+        warenkorbRepository.save(warenkorb);
 
-		return toResponse(bestellung);
-	}
+        return toResponse(finalBestellung);
+    }
 
-	private BigDecimal gutscheinRabatt(String gutschein) {
-		if (gutschein == null || gutschein.isEmpty()) {
-			return null;
-		}
-		if (gutschein.indexOf(',') >= 0 || gutschein.chars().anyMatch(Character::isWhitespace)) {
-			throw new IllegalArgumentException("Ungültiger oder kombinierter Gutscheincode nicht erlaubt");
-		}
-		return switch (gutschein) {
-			case "SAVE10" -> new BigDecimal("0.10");
-			case "STUDENT20" -> new BigDecimal("0.20");
-			default -> throw new IllegalArgumentException("Ungültiger oder kombinierter Gutscheincode nicht erlaubt");
-		};
-	}
+    public List<BestellungResponse> meineBestellungen() {
+        Benutzer benutzer = aktuellerBenutzer();
+        return bestellungRepository.findByBenutzerOrderByBestelltAmDesc(benutzer).stream()
+                .map(this::toResponse)
+                .toList();
+    }
 
+    public List<BestellungResponse> alleBestellungen() {
+        return bestellungRepository.findAllByOrderByBestelltAmDesc().stream()
+                .map(this::toResponse)
+                .toList();
+    }
 
+    @Transactional
+    public BestellungResponse statusAendern(int id, BestellStatus neuerStatus) {
+        Bestellung bestellung = bestellungRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Bestellung mit ID " + id + " nicht gefunden"));
 
-	public List<BestellungResponse> alleBestellungen(){
-		return bestellungRepository.findAllByOrderByBestelltAmDesc()
-				.stream()
-				.map(this::toResponse)
-				.toList();
-	}
-	private Benutzer aktuellerBenutzer() {
-	    String username = SecurityContextHolder.getContext().getAuthentication().getName();
-	    return benutzerRepository.findByUsername(username)
-	            .orElseThrow(() -> new EntityNotFoundException("Benutzer nicht gefunden"));
-	}
-	
-	
-	
-	private BestellungResponse toResponse(Bestellung b) {
-	    List<BestellPositionResponse> posResponses = b.getPositionen().stream()
-	            .map(pos -> new BestellPositionResponse(
-	                    pos.getProdukt().getId(),
-	                    pos.getProdukt().getName(),
-	                    pos.getMenge(),
-	                    pos.getEinzelpreis(),
-	                    pos.getEinzelpreis().multiply(BigDecimal.valueOf(pos.getMenge()))
-	            ))
-	            .toList();
+        if (bestellung.getStatus() == BestellStatus.STORNIERT) {
+            throw new IllegalArgumentException("Eine bereits stornierte Bestellung kann nicht mehr geändert werden");
+        }
 
-	    return new BestellungResponse(
-	            b.getId(),
-	            b.getBenutzer().getId(),
-	            b.getBestelltAm(),
-	            b.getStatus(),
-	            b.getGesamtpreis(),
-	            posResponses
-	    );
-	}
+        if (neuerStatus == BestellStatus.STORNIERT) {
+            for (BestellPosition pos : bestellung.getPositionen()) {
+                Produkt produkt = pos.getProdukt();
+                produkt.setLagerbestand(produkt.getLagerbestand() + pos.getMenge());
+                produktRepository.save(produkt);
+            }
+        }
 
-	
-	
-	
-	
+        bestellung.setStatus(neuerStatus);
+        return toResponse(bestellungRepository.save(bestellung));
+    }
+
+    private Bestellung erstelleBestellungEntity(BestellungRequest request) {
+        Benutzer benutzer = aktuellerBenutzer();
+        Bestellung bestellung = new Bestellung();
+        bestellung.setBenutzer(benutzer);
+        bestellung.setBestelltAm(LocalDateTime.now());
+        bestellung.setStatus(BestellStatus.NEU);
+
+        BigDecimal gesamtpreis = BigDecimal.ZERO;
+
+        for (BestellPositionRequest posReq : request.positionen()) {
+            Produkt produkt = produktRepository.findById(posReq.produktId())
+                    .orElseThrow(() -> new EntityNotFoundException("Produkt mit ID " + posReq.produktId() + " nicht gefunden"));
+
+            if (produkt.getLagerbestand() < posReq.menge()) {
+                throw new IllegalArgumentException("Nicht genügend Lagerbestand für: " + produkt.getName());
+            }
+
+            produkt.setLagerbestand(produkt.getLagerbestand() - posReq.menge());
+            produktRepository.save(produkt);
+
+            BestellPosition position = new BestellPosition(bestellung, produkt, posReq.menge(), produkt.getPreis());
+            bestellung.addPosition(position);
+
+            BigDecimal posSumme = produkt.getPreis().multiply(BigDecimal.valueOf(posReq.menge()));
+            gesamtpreis = gesamtpreis.add(posSumme);
+        }
+
+        bestellung.setGesamtpreis(gesamtpreis);
+        return bestellungRepository.save(bestellung);
+    }
+
+    private BigDecimal gutscheinRabatt(String gutschein) {
+        if (gutschein == null || gutschein.isBlank()) {
+            return null;
+        }
+        if (!gutschein.equals(gutschein.trim()) || !gutschein.matches("^[A-Za-z0-9]{4,15}$")) {
+            throw new IllegalArgumentException("Ungültiger oder kombinierter Gutscheincode nicht erlaubt");
+        }
+        return switch (gutschein.toUpperCase()) {
+            case "SAVE10" -> new BigDecimal("0.10");
+            case "STUDENT20" -> new BigDecimal("0.20");
+            default -> throw new IllegalArgumentException("Unbekannter Gutscheincode: " + gutschein);
+        };
+    }
+
+    private Benutzer aktuellerBenutzer() {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        return benutzerRepository.findByUsername(username)
+                .orElseThrow(() -> new EntityNotFoundException("Benutzer nicht gefunden"));
+    }
+
+    private BestellungResponse toResponse(Bestellung b) {
+        List<BestellPositionResponse> posResponses = b.getPositionen().stream()
+                .map(pos -> {
+                    BigDecimal zwischensumme = pos.getEinzelpreis().multiply(BigDecimal.valueOf(pos.getMenge()));
+                    return new BestellPositionResponse(
+                            pos.getProdukt().getId(),
+                            pos.getProdukt().getName(),
+                            pos.getMenge(),
+                            pos.getEinzelpreis(),
+                            zwischensumme
+                    );
+                })
+                .toList();
+
+        return new BestellungResponse(
+                b.getId(),
+                b.getBenutzer().getId(),
+                b.getBestelltAm(),
+                b.getStatus(),
+                b.getGesamtpreis(),
+                posResponses,
+                b.getEmpfaengerName(),
+                b.getStrasse(),
+                b.getPlz(),
+                b.getOrt(),
+                b.getZahlungsart()
+        );
+    }
 }

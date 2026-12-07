@@ -1,6 +1,7 @@
 package com.example.ecommerce.dto;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
@@ -14,7 +15,8 @@ public record ProduktRequest(
 		@Min(value = 0, message = "Lagerbestand darf nicht negativ sein") int lagerbestand,
 		String bildUrl,
 		@DecimalMin(value ="0.01") 
-		BigDecimal alterPreis
+		BigDecimal alterPreis,
+		LocalDateTime saleBis
 		) {
 
 }

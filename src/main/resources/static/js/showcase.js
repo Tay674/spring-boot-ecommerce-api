@@ -1,79 +1,123 @@
-let aktiverFilter = 'alle';
-let aktiverGutscheinCode = null;
-let aktiverRabattProzent = 0;
+/**
+ * Modul für den Paket- & Architektur-Showcase unten im Shop-Katalog (#showcase-section).
+ * Liest dynamisch die vom Admin gepflegten Inhalte aus dem localStorage (nrtb_showcase_bundles).
+ */
+(function () {
+    'use strict';
 
-function setzeFilter(filter) {
-    aktiverFilter = filter;
-    document.querySelectorAll('.filter-chip').forEach(btn => btn.classList.remove('active'));
-    const aktiverBtn = document.getElementById('chip-' + filter);
-    if (aktiverBtn) aktiverBtn.classList.add('active');
-    produkteFilternUndRendern();
-}
+    const STORAGE_KEY_BUNDLES = 'nrtb_showcase_bundles';
 
-function produkteFilternUndRendern() {
-    let liste = [...geladeneProdukte];
+    const DEFAULT_BUNDLES = [
+        {
+            id: 1,
+            titel: 'Home-Office Starter-Paket',
+            untertitel: 'Mechanische Tastatur + Ergonomische Maus',
+            bildUrl: '/images/keyboard.png',
+            vorteil: 'Sofort einsatzbereit für deinen Arbeitsplatz',
+            gutscheinTipp: 'Mit Code SAVE10 zusätzlich 10 % sparen'
+        },
+        {
+            id: 2,
+            titel: 'Mobile Connectivity Bundle',
+            untertitel: 'USB-C Hub + Magic Maus',
+            bildUrl: '/images/UsbHub.png',
+            vorteil: 'Maximale Anschlussvielfalt für Laptop & Tablet',
+            gutscheinTipp: 'Für Studierende 20 % Rabatt mit STUDENT20'
+        }
+    ];
 
-    if (aktiverFilter === 'sale') {
-        liste = liste.filter(p => p.alterPreis && Number(p.alterPreis) > Number(p.preis));
-    } else if (aktiverFilter === 'lager') {
-        liste = liste.filter(p => p.lagerbestand > 0);
+    const ARCHITEKTUR_FEATURES = [
+        {
+            badge: 'Security',
+            titel: 'Stateless JWT & RBAC',
+            text: 'Rollenbasierte Zugriffskontrolle (KUNDE / ADMIN) mit Spring Security und Bearer-Tokens.'
+        },
+        {
+            badge: 'Domain Logic',
+            titel: 'BigDecimal & Bestands-Lock',
+            text: 'Exakte kaufmännische Rundung und automatische Lager-Rückbuchung bei Stornierung.'
+        },
+        {
+            badge: 'DSGVO',
+            titel: 'Datensparsamkeit',
+            text: 'Pseudonymisierte Bestellübersicht im Admin-Dashboard über die interne Kunden-ID.'
+        }
+    ];
+
+    function escapeHtml(text) {
+        if (text === null || text === undefined) return '';
+        const div = document.createElement('div');
+        div.textContent = String(text);
+        return div.innerHTML;
     }
 
-    const sort = document.getElementById('sortSelect').value;
-    if (sort === 'preis-asc') {
-        liste.sort((a, b) => Number(a.preis) - Number(b.preis));
-    } else if (sort === 'preis-desc') {
-        liste.sort((a, b) => Number(b.preis) - Number(a.preis));
+    function ladeAktiveBundles() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY_BUNDLES);
+            if (!raw) return DEFAULT_BUNDLES;
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed : DEFAULT_BUNDLES;
+        } catch (e) {
+            return DEFAULT_BUNDLES;
+        }
     }
 
-    renderProduktGrid(liste);
-}
+    window.renderShowcase = function () {
+        const container = document.getElementById('showcase-section');
+        if (!container) return;
 
-function gutscheinAnwenden() {
-    if (aktiverGutscheinCode !== null) {
-        zeigeToast('Es ist bereits ein Gutschein aktiv! Bitte zuerst entfernen.', true);
-        return;
-    }
+        const bundles = ladeAktiveBundles();
 
-    const input = document.getElementById('gutscheinInput');
-    const code = input.value.trim().toUpperCase();
-    const infoBox = document.getElementById('rabattInfo');
+        const bundlesHtml = bundles.length > 0
+            ? bundles.map(b => `
+                <article class="card showcase-bundle-card">
+                    <div class="showcase-bundle-img-wrap">
+                        <img src="${escapeHtml(b.bildUrl)}" alt="${escapeHtml(b.titel)}" class="showcase-bundle-img">
+                    </div>
+                    <div class="showcase-bundle-body">
+                        <span class="badge-coupon">${escapeHtml(b.gutscheinTipp)}</span>
+                        <h4>${escapeHtml(b.titel)}</h4>
+                        <p class="muted">${escapeHtml(b.untertitel)}</p>
+                        <small>${escapeHtml(b.vorteil)}</small>
+                    </div>
+                </article>
+            `).join('')
+            : `<p class="muted">Aktuell sind keine Aktionspakete hinterlegt.</p>`;
 
-    // Verhindert kombinierte Strings oder Sonderzeichen (z. B. durch Skripte)
-    if (!/^[A-Z0-9]{4,15}$/.test(code)) {
-        zeigeToast('Ungültiges Code-Format (nur ein Code erlaubt).', true);
-        return;
-    }
+        const featuresHtml = ARCHITEKTUR_FEATURES.map(f => `
+            <article class="card showcase-feature-card">
+                <span class="badge-kunde">${escapeHtml(f.badge)}</span>
+                <h4>${escapeHtml(f.titel)}</h4>
+                <p class="muted">${escapeHtml(f.text)}</p>
+            </article>
+        `).join('');
 
-    if (code === 'SAVE10') {
-        aktiverGutscheinCode = 'SAVE10';
-        aktiverRabattProzent = 10;
-    } else if (code === 'STUDENT20') {
-        aktiverGutscheinCode = 'STUDENT20';
-        aktiverRabattProzent = 20;
-    } else {
-        zeigeToast('Ungültiger Code (Tipp: SAVE10 oder STUDENT20)', true);
-        return;
-    }
+        container.innerHTML = `
+            <div class="showcase-block">
+                <div class="view-header">
+                    <div>
+                        <h3>Empfohlene Hardware-Pakete</h3>
+                        <p class="subtitle">Kombiniere deine Favoriten im Warenkorb und löse an der Kasse einen Einzel-Gutschein ein</p>
+                    </div>
+                </div>
+                <div class="showcase-grid-2">
+                    ${bundlesHtml}
+                </div>
+            </div>
 
-    input.disabled = true;
-    infoBox.innerHTML =
-        '<span>Gutschein <strong>' + aktiverGutscheinCode + '</strong> (' + aktiverRabattProzent + ' %) aktiv</span> ' +
-        '<a href="#" onclick="gutscheinEntfernen(); return false;" style="color:#b91c1c; margin-left:8px;">[Entfernen]</a>';
-    infoBox.classList.remove('hidden');
-    zeigeToast('Gutschein ' + aktiverGutscheinCode + ' eingelöst!');
-    ladeWarenkorb();
-}
+            <div class="showcase-block mt-lg">
+                <div class="view-header">
+                    <div>
+                        <h3>Technische Highlights (Portfolio-Referenz)</h3>
+                        <p class="subtitle">Clean Architecture, Spring Boot 4, Java Records &amp; Vanilla ES6+</p>
+                    </div>
+                </div>
+                <div class="showcase-grid-3">
+                    ${featuresHtml}
+                </div>
+            </div>
+        `;
+    };
 
-function gutscheinEntfernen(stumm = false) {
-    aktiverGutscheinCode = null;
-    aktiverRabattProzent = 0;
-    const input = document.getElementById('gutscheinInput');
-    input.value = '';
-    input.disabled = false;
-    document.getElementById('rabattInfo').classList.add('hidden');
-    if (!stumm) {
-        zeigeToast('Gutschein entfernt.');
-        ladeWarenkorb();
-    }
-}
+    document.addEventListener('DOMContentLoaded', window.renderShowcase);
+})();
