@@ -12,7 +12,10 @@ public record BestellungResponse(
 		LocalDateTime bestelltAm,
 		BestellStatus status,
 		BigDecimal gesamtpreis,
-		List<BestellPositionResponse> positionen
-) {
-
-}
+		List<BestellPositionResponse> positionen,
+		String empfaengerName,
+		String strasse,
+		String plz,
+		String ort,
+		String zahlungsart
+) {}

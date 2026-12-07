@@ -17,6 +17,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.example.ecommerce.dto.BestellungRequest;
 import com.example.ecommerce.dto.BestellungResponse;
+import com.example.ecommerce.dto.CheckoutRequest;
 import com.example.ecommerce.model.BestellStatus;
 import com.example.ecommerce.service.BestellungService;
 
@@ -61,8 +62,10 @@ public class BestellungController {
 	}
 	
 	@PostMapping("/checkout")
-	@ResponseStatus(HttpStatus.CREATED)
-	public BestellungResponse checkout(@RequestParam(required = false) String gutschein) {
-		return bestellungService.checkout(gutschein);
-	}
+@ResponseStatus(HttpStatus.CREATED)
+public BestellungResponse checkout(@Valid @RequestBody CheckoutRequest request) {
+    return bestellungService.checkout(request);
+}
+
+	
 }

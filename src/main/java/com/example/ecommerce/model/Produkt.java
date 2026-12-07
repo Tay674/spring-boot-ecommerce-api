@@ -1,6 +1,7 @@
 package com.example.ecommerce.model;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -33,16 +34,24 @@ public class Produkt {
 	@Column(precision = 10, scale = 2)
 	private BigDecimal alterPreis;
 
+	private LocalDateTime saleBis;
+
 	
 public Produkt() {}
 
 	public Produkt( String name, String beschreibung, BigDecimal preis,int lagerbestand,String bildUrl,BigDecimal alterPreis) {
+		this(name, beschreibung, preis, lagerbestand, bildUrl, alterPreis, null);
+	}
+
+	public Produkt(String name, String beschreibung, BigDecimal preis, int lagerbestand, String bildUrl,
+			BigDecimal alterPreis, LocalDateTime saleBis) {
 		this.name = name;
 		this.beschreibung = beschreibung;
 		this.preis = preis;
 		this.lagerbestand = lagerbestand;
 		this.bildUrl = bildUrl;
 		this.alterPreis = alterPreis;
+		this.saleBis = saleBis;
 	}
 
 
@@ -107,6 +116,14 @@ public Produkt() {}
 
 	public BigDecimal getAlterPreis (){
 		return  alterPreis;
+	}
+
+	public LocalDateTime getSaleBis() {
+		return saleBis;
+	}
+
+	public void setSaleBis(LocalDateTime saleBis) {
+		this.saleBis = saleBis;
 	}
 
 }

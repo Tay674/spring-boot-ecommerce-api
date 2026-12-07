@@ -1,141 +1,611 @@
-let geladeneProdukte = [];
+/**
+ * Modul für die Ansicht "Admin-Dashboard" (#view-admin).
+ * Verwendet sicheres DOM-Scripting ohne HTML-String-Konkatenation.
+ */
+(function () {
+    'use strict';
 
-function produktBearbeitenStarten(id) {
-    const p = geladeneProdukte.find(item => item.id === id);
-    if (!p) return;
+    const STORAGE_KEY_BUNDLES = 'nrtb_showcase_bundles';
+    const STORAGE_KEY_ORDER_NOTES = 'nrtb_admin_order_notes';
 
-    document.getElementById('editProdId').value = p.id;
-    document.getElementById('prodName').value = p.name;
-    document.getElementById('prodBeschreibung').value = p.beschreibung || '';
-    document.getElementById('prodBild').value = p.bildUrl || '';
-    document.getElementById('prodPreis').value = p.preis;
-    document.getElementById('prodAlterPreis').value = p.alterPreis || '';
-    document.getElementById('prodBestand').value = p.lagerbestand;
+    const DEFAULT_BUNDLES = [
+        {
+            id: 1,
+            titel: 'Home-Office Starter-Paket',
+            untertitel: 'Mechanische Tastatur + Ergonomische Maus',
+            bildUrl: '/images/keyboard.png',
+            vorteil: 'Sofort einsatzbereit für deinen Arbeitsplatz',
+            gutscheinTipp: 'Mit Code SAVE10 zusätzlich 10 % sparen'
+        },
+        {
+            id: 2,
+            titel: 'Mobile Connectivity Bundle',
+            untertitel: 'USB-C Hub + Magic Maus',
+            bildUrl: '/images/UsbHub.png',
+            vorteil: 'Maximale Anschlussvielfalt für Laptop & Tablet',
+            gutscheinTipp: 'Für Studierende 20 % Rabatt mit STUDENT20'
+        }
+    ];
 
-    document.getElementById('adminFormTitel').textContent = 'Produkt bearbeiten: ' + p.name;
-    document.getElementById('adminSaveBtn').textContent = 'Änderungen speichern';
-    document.getElementById('adminCancelBtn').classList.remove('hidden');
-    document.getElementById('adminPanel').scrollIntoView({ behavior: 'smooth' });
-}
-
-function bearbeitungAbbrechen() {
-    document.getElementById('editProdId').value = '';
-    document.getElementById('prodName').value = '';
-    document.getElementById('prodBeschreibung').value = '';
-    document.getElementById('prodBild').value = '';
-    document.getElementById('prodPreis').value = '';
-    document.getElementById('prodAlterPreis').value = '';
-    document.getElementById('prodBestand').value = '';
-
-    document.getElementById('adminFormTitel').textContent = 'Admin-Bereich: Neues Produkt einstellen';
-    document.getElementById('adminSaveBtn').textContent = 'Produkt veröffentlichen';
-    document.getElementById('adminCancelBtn').classList.add('hidden');
-}
-
-async function produktSpeichern() {
-    const editId = document.getElementById('editProdId').value;
-    const alterPreisVal = document.getElementById('prodAlterPreis').value;
-    const bestandVal = parseInt(document.getElementById('prodBestand').value);
-
-    if (isNaN(bestandVal) || bestandVal < 0) {
-        zeigeToast('Lagerbestand darf nicht negativ sein!', true);
-        return;
-    }
-
-    const body = {
-        name: document.getElementById('prodName').value,
-        beschreibung: document.getElementById('prodBeschreibung').value,
-        bildUrl: document.getElementById('prodBild').value.trim(),
-        preis: parseFloat(document.getElementById('prodPreis').value),
-        alterPreis: alterPreisVal ? parseFloat(alterPreisVal) : null,
-        lagerbestand: bestandVal
+    const adminState = {
+        produkte: [],
+        bestellungen: [],
+        inhalte: []
     };
 
-    const url = editId ? '/api/produkte/' + editId : '/api/produkte';
-    const method = editId ? 'PUT' : 'POST';
-
-    const res = await fetch(url, {
-        method: method,
-        headers: authHeaders(),
-        body: JSON.stringify(body)
-    });
-
-    const daten = await res.json();
-    if (res.ok) {
-        zeigeToast(editId ? 'Produkt "' + daten.name + '" aktualisiert!' : 'Produkt "' + daten.name + '" angelegt!');
-        bearbeitungAbbrechen();
-        ladeProdukte();
-    } else {
-        zeigeToast(daten.fehler || daten.name || daten.preis || daten.alterPreis || 'Fehler beim Speichern', true);
+    function formatEuro(wert) {
+        const zahl = Number(wert) || 0;
+        return zahl.toLocaleString('de-DE', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }) + ' €';
     }
-}
 
-async function produktLoeschen(id, name) {
-    if (!confirm('Soll "' + name + '" wirklich gelöscht werden?')) return;
-
-    const res = await fetch('/api/produkte/' + id, {
-        method: 'DELETE',
-        headers: authHeaders()
-    });
-
-    if (res.ok) {
-        zeigeToast('Produkt gelöscht.');
-        ladeProdukte();
-    } else {
-        zeigeToast('Produkt konnte nicht gelöscht werden (evtl. schon bestellt).', true);
+    function createEl(tag, className, text) {
+        const el = document.createElement(tag);
+        if (className) el.className = className;
+        if (text !== undefined && text !== null) el.textContent = String(text);
+        return el;
     }
-}
 
-
-async function ladeAlleBestellungen() {
-    const res = await fetch('/api/bestellungen/alle', { headers: authHeaders() });
-    if (!res.ok) return;
-    const liste = await res.json();
-
-    const container = document.getElementById('adminBestellungenListe');
-    container.innerHTML = liste.length === 0 ? '<p style="color:#64748b;">Noch keine Kundenbestellungen vorhanden.</p>' : '';
-
-    const statusOptionen = ['NEU', 'BEZAHLT', 'VERSENDET', 'STORNIERT'];
-
-    liste.forEach(b => {
-        const div = document.createElement('div');
-        div.className = 'bestellung-card';
-        const artikelText = b.positionen.map(p => p.menge + '× ' + escapeHtml(p.produktName)).join(', ');
-
-        const optionsHtml = statusOptionen.map(st =>
-            '<option value="' + st + '"' + (b.status === st ? ' selected' : '') + '>' + st + '</option>'
-        ).join('');
-
-        div.innerHTML =
-            '<div class="bestellung-header">' +
-                '<div>' +
-                    '<strong>Bestellung #' + Number(b.id) + '</strong> ' +
-                    '<span style="font-size:12px; color:#64748b;">(Kunden-ID: #' + Number(b.kundeId) + ')</span>' +
-                '</div>' +
-                '<select class="status-select" onchange="bestellStatusAendern(' + Number(b.id) + ', this.value)">' +
-                    optionsHtml +
-                '</select>' +
-            '</div>' +
-            '<div class="bestellung-artikel">' + artikelText + '</div>' +
-            '<div class="bestellung-summe">Gesamt: ' + Number(b.gesamtpreis).toFixed(2) + ' €</div>';
-
-        container.appendChild(div);
-    });
-}
-
-async function bestellStatusAendern(id, neuerStatus) {
-    const res = await fetch('/api/bestellungen/' + id + '/status?status=' + encodeURIComponent(neuerStatus), {
-        method: 'PATCH',
-        headers: authHeaders()
-    });
-
-    if (res.ok) {
-        zeigeToast('Status von Bestellung #' + id + ' auf ' + neuerStatus + ' gesetzt!');
-        ladeAlleBestellungen();
-        ladeBestellungen();
-        ladeProdukte(); // Aktualisiert Lagerbestand automatisch (wichtig bei STORNIERT!)
-    } else {
-        const err = await res.json();
-        zeigeToast(err.fehler || 'Status konnte nicht geändert werden', true);
+    function getAuthHeaders() {
+        const token = localStorage.getItem('jwt_token');
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) {
+            headers['Authorization'] = 'Bearer ' + token;
+        }
+        return headers;
     }
-}
+
+    function zeigeMeldung(text, typ) {
+        if (typeof window.showGlobalAlert === 'function') {
+            window.showGlobalAlert(text, typ);
+        } else {
+            alert(text);
+        }
+    }
+
+    function init() {
+        const prodForm = document.getElementById('admin-product-form');
+        const cancelBtn = document.getElementById('admin-prod-cancel');
+        const endSaleBtn = document.getElementById('admin-prod-end-sale');
+        const refreshOrdersBtn = document.getElementById('btn-refresh-admin-orders');
+        const simulateOrderBtn = document.getElementById('btn-simulate-order');
+
+        const contentForm = document.getElementById('admin-content-form');
+        const contentCancelBtn = document.getElementById('admin-content-cancel');
+        const resetContentBtn = document.getElementById('btn-reset-default-content');
+
+        if (prodForm) prodForm.addEventListener('submit', handleProductSubmit);
+        if (cancelBtn) cancelBtn.addEventListener('click', resetProductForm);
+        if (endSaleBtn) endSaleBtn.addEventListener('click', beendeSale);
+        if (refreshOrdersBtn) refreshOrdersBtn.addEventListener('click', ladeAlleBestellungen);
+        if (simulateOrderBtn) simulateOrderBtn.addEventListener('click', simuliereFakeBestellung);
+
+        if (contentForm) contentForm.addEventListener('submit', handleContentSubmit);
+        if (contentCancelBtn) contentCancelBtn.addEventListener('click', resetContentForm);
+        if (resetContentBtn) resetContentBtn.addEventListener('click', resetDefaultContents);
+    }
+
+    async function render() {
+        ladeSeitenInhalte();
+        await Promise.all([
+            ladeAdminProdukte(),
+            ladeAlleBestellungen()
+        ]);
+    }
+
+    // =========================================================
+    // BEREICH A: PRODUKT-CRUD (ANLEGEN, BEARBEITEN, LÖSCHEN)
+    // =========================================================
+
+    async function ladeAdminProdukte() {
+        const container = document.getElementById('admin-products-list');
+        if (!container) return;
+
+        try {
+            const response = await fetch('/api/produkte?page=0&size=100', {
+                headers: getAuthHeaders()
+            });
+            if (!response.ok) {
+                throw new Error('Produkte konnten nicht geladen werden.');
+            }
+
+            const data = await response.json();
+            adminState.produkte = Array.isArray(data) ? data : (data.content || []);
+            renderAdminProdukte();
+        } catch (err) {
+            container.innerHTML = '';
+            container.appendChild(createEl('div', 'alert alert-error', err.message));
+        }
+    }
+
+    function renderAdminProdukte() {
+        const container = document.getElementById('admin-products-list');
+        if (!container) return;
+        container.innerHTML = '';
+
+        if (adminState.produkte.length === 0) {
+            container.appendChild(createEl('p', 'muted', 'Keine Produkte vorhanden.'));
+            return;
+        }
+
+        adminState.produkte.forEach(function (p) {
+            const row = createEl('div', 'admin-list-item');
+
+            const infoBox = createEl('div');
+            const title = createEl('strong', '', '#' + p.id + ' ' + p.name);
+            const metaWrap = createEl('div', 'muted');
+            const preisText = (p.alterPreis && Number(p.alterPreis) > Number(p.preis))
+                ? formatEuro(p.preis) + ' (statt ' + formatEuro(p.alterPreis) + ')'
+                : formatEuro(p.preis);
+            const saleBisText = p.saleBis
+                ? ' | SALE bis: ' + new Date(p.saleBis).toLocaleString('de-DE')
+                : '';
+            const meta = createEl('small', '', 'Preis: ' + preisText + ' | Bestand: ' + p.lagerbestand + ' Stk.' + saleBisText);
+
+            metaWrap.appendChild(meta);
+            infoBox.appendChild(title);
+            infoBox.appendChild(metaWrap);
+
+            const btnRow = createEl('div', 'btn-row');
+            const editBtn = createEl('button', 'btn btn-outline btn-xs', 'Bearbeiten');
+            editBtn.type = 'button';
+            editBtn.addEventListener('click', function () {
+                fuelleProductForm(p);
+            });
+
+            const delBtn = createEl('button', 'btn btn-danger btn-xs', 'Löschen');
+            delBtn.type = 'button';
+            delBtn.addEventListener('click', function () {
+                loescheProdukt(p.id);
+            });
+
+            btnRow.appendChild(editBtn);
+            btnRow.appendChild(delBtn);
+
+            row.appendChild(infoBox);
+            row.appendChild(btnRow);
+            container.appendChild(row);
+        });
+    }
+
+    function fuelleProductForm(produkt) {
+        document.getElementById('admin-prod-id').value = produkt.id;
+        document.getElementById('admin-prod-name').value = produkt.name || '';
+        document.getElementById('admin-prod-beschreibung').value = produkt.beschreibung || '';
+        document.getElementById('admin-prod-preis').value = produkt.preis ?? '';
+        document.getElementById('admin-prod-alter-preis').value = produkt.alterPreis ?? '';
+        document.getElementById('admin-prod-bestand').value = produkt.lagerbestand ?? 0;
+        document.getElementById('admin-prod-bild').value = produkt.bildUrl || '';
+        document.getElementById('admin-prod-sale-bis').value = produkt.saleBis ? produkt.saleBis.slice(0, 16) : '';
+
+        const titleEl = document.getElementById('admin-form-title');
+        const submitBtn = document.getElementById('admin-prod-submit');
+        const cancelBtn = document.getElementById('admin-prod-cancel');
+        const endSaleBtn = document.getElementById('admin-prod-end-sale');
+
+        if (titleEl) titleEl.textContent = 'Produkt #' + produkt.id + ' bearbeiten';
+        if (submitBtn) submitBtn.textContent = 'Änderungen speichern';
+        if (cancelBtn) cancelBtn.hidden = false;
+        if (endSaleBtn) {
+            endSaleBtn.hidden = !produkt.alterPreis || Number(produkt.alterPreis) <= Number(produkt.preis);
+        }
+
+        document.getElementById('admin-product-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function resetProductForm() {
+        const form = document.getElementById('admin-product-form');
+        if (form) form.reset();
+        const idInput = document.getElementById('admin-prod-id');
+        if (idInput) idInput.value = '';
+
+        const titleEl = document.getElementById('admin-form-title');
+        const submitBtn = document.getElementById('admin-prod-submit');
+        const cancelBtn = document.getElementById('admin-prod-cancel');
+        const endSaleBtn = document.getElementById('admin-prod-end-sale');
+
+        if (titleEl) titleEl.textContent = 'Neues Produkt anlegen';
+        if (submitBtn) submitBtn.textContent = 'Speichern';
+        if (cancelBtn) cancelBtn.hidden = true;
+        if (endSaleBtn) endSaleBtn.hidden = true;
+    }
+
+    function beendeSale() {
+        const preisInput = document.getElementById('admin-prod-preis');
+        const alterPreisInput = document.getElementById('admin-prod-alter-preis');
+        const saleBisInput = document.getElementById('admin-prod-sale-bis');
+        const form = document.getElementById('admin-product-form');
+
+        if (!preisInput || !alterPreisInput || !saleBisInput || !alterPreisInput.value || !form) return;
+
+        preisInput.value = alterPreisInput.value;
+        alterPreisInput.value = '';
+        saleBisInput.value = '';
+        form.requestSubmit();
+    }
+
+    async function handleProductSubmit(event) {
+        event.preventDefault();
+
+        const idVal = document.getElementById('admin-prod-id').value.trim();
+        const alterPreisVal = document.getElementById('admin-prod-alter-preis').value.trim();
+
+        const payload = {
+            name: document.getElementById('admin-prod-name').value.trim(),
+            beschreibung: document.getElementById('admin-prod-beschreibung').value.trim(),
+            preis: parseFloat(document.getElementById('admin-prod-preis').value),
+            alterPreis: alterPreisVal ? parseFloat(alterPreisVal) : null,
+            lagerbestand: parseInt(document.getElementById('admin-prod-bestand').value, 10),
+            bildUrl: document.getElementById('admin-prod-bild').value.trim() || '/images/keyboard.png',
+            saleBis: document.getElementById('admin-prod-sale-bis').value || null
+        };
+
+        const isEdit = Boolean(idVal);
+        const url = isEdit ? '/api/produkte/' + idVal : '/api/produkte';
+        const method = isEdit ? 'PUT' : 'POST';
+
+        try {
+            const response = await fetch(url, {
+                method: method,
+                headers: getAuthHeaders(),
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                const err = await response.json().catch(function () { return {}; });
+                throw new Error(err.message || 'Produkt konnte nicht gespeichert werden.');
+            }
+
+            resetProductForm();
+            await ladeAdminProdukte();
+            zeigeMeldung(isEdit ? 'Produkt aktualisiert.' : 'Neues Produkt angelegt.', 'success');
+        } catch (err) {
+            zeigeMeldung(err.message, 'error');
+        }
+    }
+
+    async function loescheProdukt(id) {
+        if (!confirm('Produkt #' + id + ' wirklich löschen?')) return;
+
+        try {
+            const response = await fetch('/api/produkte/' + id, {
+                method: 'DELETE',
+                headers: getAuthHeaders()
+            });
+
+            if (!response.ok) {
+                const err = await response.json().catch(function () { return {}; });
+                throw new Error(err.message || 'Produkt konnte nicht gelöscht werden.');
+            }
+            await ladeAdminProdukte();
+            zeigeMeldung('Produkt #' + id + ' gelöscht.', 'info');
+        } catch (err) {
+            zeigeMeldung(err.message, 'error');
+        }
+    }
+
+    // =========================================================
+    // BEREICH B: SEITENINHALTE & SHOWCASE-PAKETE VERWALTEN
+    // =========================================================
+
+    function ladeSeitenInhalte() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY_BUNDLES);
+            adminState.inhalte = raw ? JSON.parse(raw) : DEFAULT_BUNDLES.slice();
+        } catch (e) {
+            adminState.inhalte = DEFAULT_BUNDLES.slice();
+        }
+        renderSeitenInhalte();
+    }
+
+    function speichereSeitenInhalte() {
+        localStorage.setItem(STORAGE_KEY_BUNDLES, JSON.stringify(adminState.inhalte));
+        renderSeitenInhalte();
+        if (typeof window.renderShowcase === 'function') {
+            window.renderShowcase();
+        }
+    }
+
+    function renderSeitenInhalte() {
+        const container = document.getElementById('admin-contents-list');
+        if (!container) return;
+        container.innerHTML = '';
+
+        if (adminState.inhalte.length === 0) {
+            container.appendChild(createEl('p', 'muted', 'Keine Seiteninhalte konfiguriert.'));
+            return;
+        }
+
+        adminState.inhalte.forEach(function (item) {
+            const row = createEl('div', 'admin-list-item');
+
+            const infoBox = createEl('div');
+            const title = createEl('strong', '', item.titel);
+            const subWrap = createEl('div', 'muted');
+            const sub = createEl('small', '', item.untertitel);
+
+            subWrap.appendChild(sub);
+            infoBox.appendChild(title);
+            infoBox.appendChild(subWrap);
+
+            const btnRow = createEl('div', 'btn-row');
+
+            const editBtn = createEl('button', 'btn btn-outline btn-xs', 'Ändern');
+            editBtn.type = 'button';
+            editBtn.addEventListener('click', function () {
+                fuelleContentForm(item);
+            });
+
+            const delBtn = createEl('button', 'btn btn-danger btn-xs', 'Löschen');
+            delBtn.type = 'button';
+            delBtn.addEventListener('click', function () {
+                adminState.inhalte = adminState.inhalte.filter(function (c) {
+                    return Number(c.id) !== Number(item.id);
+                });
+                speichereSeitenInhalte();
+                zeigeMeldung('Seiteninhalt entfernt.', 'info');
+            });
+
+            btnRow.appendChild(editBtn);
+            btnRow.appendChild(delBtn);
+
+            row.appendChild(infoBox);
+            row.appendChild(btnRow);
+            container.appendChild(row);
+        });
+    }
+
+    function fuelleContentForm(eintrag) {
+        document.getElementById('admin-content-id').value = eintrag.id;
+        document.getElementById('admin-content-titel').value = eintrag.titel || '';
+        document.getElementById('admin-content-untertitel').value = eintrag.untertitel || '';
+        document.getElementById('admin-content-vorteil').value = eintrag.vorteil || '';
+        document.getElementById('admin-content-badge').value = eintrag.gutscheinTipp || '';
+        document.getElementById('admin-content-bild').value = eintrag.bildUrl || '/images/keyboard.png';
+
+        document.getElementById('admin-content-form-title').textContent = 'Seiteninhalt bearbeiten';
+        document.getElementById('admin-content-submit').textContent = 'Änderungen übernehmen';
+        document.getElementById('admin-content-cancel').hidden = false;
+
+        document.getElementById('admin-content-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function resetContentForm() {
+        const form = document.getElementById('admin-content-form');
+        if (form) form.reset();
+        document.getElementById('admin-content-id').value = '';
+        document.getElementById('admin-content-form-title').textContent = 'Seiteninhalt / Showcase-Paket hinzufügen';
+        document.getElementById('admin-content-submit').textContent = 'Inhalt speichern';
+        document.getElementById('admin-content-cancel').hidden = true;
+    }
+
+    function handleContentSubmit(event) {
+        event.preventDefault();
+
+        const idVal = document.getElementById('admin-content-id').value.trim();
+        const datensatz = {
+            id: idVal ? Number(idVal) : Date.now(),
+            titel: document.getElementById('admin-content-titel').value.trim(),
+            untertitel: document.getElementById('admin-content-untertitel').value.trim(),
+            vorteil: document.getElementById('admin-content-vorteil').value.trim(),
+            gutscheinTipp: document.getElementById('admin-content-badge').value.trim() || 'Portfolio-Highlight',
+            bildUrl: document.getElementById('admin-content-bild').value
+        };
+
+        if (idVal) {
+            adminState.inhalte = adminState.inhalte.map(function (c) {
+                return Number(c.id) === Number(idVal) ? datensatz : c;
+            });
+            zeigeMeldung('Seiteninhalt aktualisiert.', 'success');
+        } else {
+            adminState.inhalte.push(datensatz);
+            zeigeMeldung('Neuer Seiteninhalt hinzugefügt.', 'success');
+        }
+
+        resetContentForm();
+        speichereSeitenInhalte();
+    }
+
+    function resetDefaultContents() {
+        adminState.inhalte = DEFAULT_BUNDLES.slice();
+        resetContentForm();
+        speichereSeitenInhalte();
+        zeigeMeldung('Standard-Inhalte wiederhergestellt.', 'info');
+    }
+      // =========================================================
+    // BEREICH C: MANUELLE BESTELLBEARBEITUNG & FAKE-SZENARIO
+    // =========================================================
+
+    function getAdminNotizen() {
+        try {
+            return JSON.parse(localStorage.getItem(STORAGE_KEY_ORDER_NOTES) || '{}');
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function speichereAdminNotiz(bestellungId, notizText) {
+        const notizen = getAdminNotizen();
+        if (notizText.trim()) {
+            notizen[bestellungId] = notizText.trim();
+        } else {
+            delete notizen[bestellungId];
+        }
+        localStorage.setItem(STORAGE_KEY_ORDER_NOTES, JSON.stringify(notizen));
+        zeigeMeldung('Interne Notiz für Bestellung #' + bestellungId + ' gespeichert.', 'success');
+    }
+
+    async function ladeAlleBestellungen() {
+        const container = document.getElementById('admin-orders-list');
+        if (!container) return;
+
+        try {
+            const response = await fetch('/api/bestellungen/alle', {
+                headers: getAuthHeaders()
+            });
+
+            if (!response.ok) {
+                throw new Error('Kundenbestellungen konnten nicht geladen werden.');
+            }
+
+            const data = await response.json();
+            adminState.bestellungen = Array.isArray(data) ? data : [];
+            renderAdminBestellungen();
+        } catch (err) {
+            container.innerHTML = '';
+            container.appendChild(createEl('div', 'alert alert-error', err.message));
+        }
+    }
+
+    function renderAdminBestellungen() {
+        const container = document.getElementById('admin-orders-list');
+        if (!container) return;
+        container.innerHTML = '';
+
+        if (adminState.bestellungen.length === 0) {
+            container.appendChild(createEl('p', 'muted', 'Keine Kundenbestellungen vorhanden. Nutze oben „+ Fake-Bestellung simulieren“ für ein Demo-Szenario.'));
+            return;
+        }
+
+        const statusOptionen = ['NEU', 'BEZAHLT', 'VERSENDET', 'STORNIERT'];
+        const notizen = getAdminNotizen();
+
+        adminState.bestellungen.forEach(function (b) {
+            const aktuellerStatus = String(b.status || 'NEU').toUpperCase();
+            const datum = b.bestelltAm ? new Date(b.bestelltAm).toLocaleString('de-DE') : '-';
+
+            const card = createEl('article', 'admin-order-item');
+            const topRow = createEl('div', 'admin-order-top');
+
+            const leftInfo = createEl('div');
+            leftInfo.appendChild(createEl('strong', '', 'Bestellung #' + b.id));
+            leftInfo.appendChild(createEl('span', 'badge-kunde', 'Kunde-ID: ' + (b.kundeId ?? '-')));
+            const subLine = createEl('div', 'muted');
+            subLine.appendChild(createEl('small', '', datum + ' | Zahlung: ' + (b.zahlungsart || '-')));
+            leftInfo.appendChild(subLine);
+
+            const actionsBox = createEl('div', 'admin-order-actions');
+            actionsBox.appendChild(createEl('strong', 'order-total', formatEuro(b.gesamtpreis)));
+
+            const select = createEl('select', 'input-select');
+            select.setAttribute('aria-label', 'Bestellstatus ändern');
+            statusOptionen.forEach(function (st) {
+                const opt = createEl('option', '', st);
+                opt.value = st;
+                if (st === aktuellerStatus) opt.selected = true;
+                select.appendChild(opt);
+            });
+            select.addEventListener('change', function () {
+                aendereBestellStatus(b.id, select.value);
+            });
+            actionsBox.appendChild(select);
+
+            topRow.appendChild(leftInfo);
+            topRow.appendChild(actionsBox);
+            card.appendChild(topRow);
+
+            const posList = createEl('ul', 'admin-order-positions');
+            (b.positionen || b.items || []).forEach(function (pos) {
+                const name = pos.produktName || pos.name || 'Artikel';
+                const menge = Number(pos.menge) || 1;
+                posList.appendChild(createEl('li', '', menge + 'x ' + name));
+            });
+            card.appendChild(posList);
+
+            const noteRow = createEl('div', 'coupon-input-group');
+            noteRow.style.marginTop = '0.65rem';
+            const noteInput = createEl('input');
+            noteInput.type = 'text';
+            noteInput.value = notizen[b.id] || '';
+            noteInput.placeholder = 'Manuelle Admin-Notiz / DHL-Tracking / Rückfrage...';
+
+            const saveNoteBtn = createEl('button', 'btn btn-outline btn-xs', 'Notiz speichern');
+            saveNoteBtn.type = 'button';
+            saveNoteBtn.addEventListener('click', function () {
+                speichereAdminNotiz(b.id, noteInput.value);
+            });
+
+            noteRow.appendChild(noteInput);
+            noteRow.appendChild(saveNoteBtn);
+            card.appendChild(noteRow);
+
+            container.appendChild(card);
+        });
+    }
+
+    async function aendereBestellStatus(bestellungId, neuerStatus) {
+        try {
+            const url = '/api/bestellungen/' + bestellungId + '/status?status=' + encodeURIComponent(neuerStatus);
+            const response = await fetch(url, {
+                method: 'PATCH',
+                headers: getAuthHeaders()
+            });
+
+            if (!response.ok) {
+                const err = await response.json().catch(function () { return {}; });
+                throw new Error(err.message || 'Status konnte nicht aktualisiert werden.');
+            }
+
+            zeigeMeldung('Bestellung #' + bestellungId + ' auf "' + neuerStatus + '" gesetzt.', 'success');
+            await ladeAlleBestellungen();
+            if (neuerStatus === 'STORNIERT') {
+                await ladeAdminProdukte();
+            }
+        } catch (err) {
+            zeigeMeldung(err.message, 'error');
+            await ladeAlleBestellungen();
+        }
+    }
+
+    async function simuliereFakeBestellung() {
+        const verfuegbare = adminState.produkte.filter(function (p) { return Number(p.lagerbestand) > 0; });
+        if (verfuegbare.length === 0) {
+            zeigeMeldung('Keine verfügbaren Produkte mit Lagerbestand > 0 vorhanden.', 'warning');
+            return;
+        }
+
+        const zufallsProdukt = verfuegbare[Math.floor(Math.random() * verfuegbare.length)];
+        const szenarien = [
+            { empfaengerName: 'Lena Weber', strasse: 'Bahnhofstraße 14', plz: '45657', ort: 'Recklinghausen', zahlungsart: 'PAYPAL', gutschein: 'SAVE10' },
+            { empfaengerName: 'Jonas Becker', strasse: 'Lindenallee 8', plz: '44137', ort: 'Dortmund', zahlungsart: 'RECHNUNG', gutschein: null },
+            { empfaengerName: 'Mia Hoffmann', strasse: 'Universitätsstraße 102', plz: '44789', ort: 'Bochum', zahlungsart: 'KREDITKARTE', gutschein: 'STUDENT20' }
+        ];
+        const szenario = szenarien[Math.floor(Math.random() * szenarien.length)];
+
+        try {
+            const cartRes = await fetch('/api/warenkorb/items', {
+                method: 'POST',
+                headers: getAuthHeaders(),
+                body: JSON.stringify({ produktId: zufallsProdukt.id, menge: 1 })
+            });
+            if (!cartRes.ok) {
+                throw new Error('Warenkorb für Simulation konnte nicht befüllt werden.');
+            }
+
+            const checkoutRes = await fetch('/api/bestellungen/checkout', {
+                method: 'POST',
+                headers: getAuthHeaders(),
+                body: JSON.stringify(szenario)
+            });
+            if (!checkoutRes.ok) {
+                const err = await checkoutRes.json().catch(function () { return {}; });
+                throw new Error(err.message || 'Simulated Checkout fehlgeschlagen.');
+            }
+
+            const neueBestellung = await checkoutRes.json();
+            speichereAdminNotiz(neueBestellung.id, 'Demo-Szenario (automatisch erzeugt – bereit zur manuellen Prüfung)');
+
+            await Promise.all([ladeAlleBestellungen(), ladeAdminProdukte()]);
+            zeigeMeldung('Fake-Bestellung #' + neueBestellung.id + ' (' + szenario.empfaengerName + ') erstellt!', 'success');
+        } catch (err) {
+            zeigeMeldung(err.message, 'error');
+        }
+    }
+
+    window.AdminModule = {
+        init: init,
+        render: render
+    };
+})();
