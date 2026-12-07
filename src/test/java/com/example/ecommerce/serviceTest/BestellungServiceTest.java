@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -28,6 +29,8 @@ import com.example.ecommerce.model.Benutzer;
 import com.example.ecommerce.model.Bestellung;
 import com.example.ecommerce.model.Produkt;
 import com.example.ecommerce.model.Rolle;
+import com.example.ecommerce.model.Warenkorb;
+import com.example.ecommerce.model.WarenkorbItem;
 import com.example.ecommerce.repository.BenutzerRepository;
 import com.example.ecommerce.repository.BestellungRepository;
 import com.example.ecommerce.repository.ProduktRepository;
@@ -92,6 +95,67 @@ public class BestellungServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> bestellungService.bestellungAufgeben(request));
         assertEquals(1, hub.getLagerbestand());
+        verify(bestellungRepository, never()).save(any());
+    }
+
+    @Test
+    void checkout_sollGutscheinRabattRundenUndGespeichertenGesamtpreisAktualisieren() {
+        Produkt produkt = new Produkt("Artikel", "Beschreibung", new BigDecimal("10.05"), 5, "Test-Url", new BigDecimal("12.00"));
+        produkt.setId(1);
+        Warenkorb warenkorb = new Warenkorb(testKunde);
+        warenkorb.addItem(new WarenkorbItem(warenkorb, produkt, 1));
+        Bestellung[] gespeicherteBestellung = new Bestellung[1];
+
+        when(warenkorbRepository.findByBenutzer(testKunde)).thenReturn(Optional.of(warenkorb));
+        when(produktRepository.findById(1)).thenReturn(Optional.of(produkt));
+        when(bestellungRepository.save(any(Bestellung.class))).thenAnswer(invocation -> {
+            gespeicherteBestellung[0] = invocation.getArgument(0);
+            gespeicherteBestellung[0].setId(42);
+            return gespeicherteBestellung[0];
+        });
+        when(bestellungRepository.findById(42)).thenAnswer(invocation -> Optional.of(gespeicherteBestellung[0]));
+
+        BestellungResponse response = bestellungService.checkout("SAVE10");
+
+        assertEquals(new BigDecimal("9.04"), response.gesamtpreis());
+        assertEquals(new BigDecimal("9.04"), gespeicherteBestellung[0].getGesamtpreis());
+        verify(bestellungRepository, times(2)).save(gespeicherteBestellung[0]);
+    }
+
+    @Test
+    void checkout_sollStudentenrabattAnwenden() {
+        Produkt produkt = new Produkt("Artikel", "Beschreibung", new BigDecimal("100.00"), 5, "Test-Url", new BigDecimal("120.00"));
+        produkt.setId(1);
+        Warenkorb warenkorb = new Warenkorb(testKunde);
+        warenkorb.addItem(new WarenkorbItem(warenkorb, produkt, 1));
+        Bestellung[] gespeicherteBestellung = new Bestellung[1];
+
+        when(warenkorbRepository.findByBenutzer(testKunde)).thenReturn(Optional.of(warenkorb));
+        when(produktRepository.findById(1)).thenReturn(Optional.of(produkt));
+        when(bestellungRepository.save(any(Bestellung.class))).thenAnswer(invocation -> {
+            gespeicherteBestellung[0] = invocation.getArgument(0);
+            gespeicherteBestellung[0].setId(42);
+            return gespeicherteBestellung[0];
+        });
+        when(bestellungRepository.findById(42)).thenAnswer(invocation -> Optional.of(gespeicherteBestellung[0]));
+
+        BestellungResponse response = bestellungService.checkout("STUDENT20");
+
+        assertEquals(new BigDecimal("80.00"), response.gesamtpreis());
+        assertEquals(new BigDecimal("80.00"), gespeicherteBestellung[0].getGesamtpreis());
+        verify(bestellungRepository, times(2)).save(gespeicherteBestellung[0]);
+    }
+
+    @Test
+    void checkout_sollKombiniertenOderUnbekanntenGutscheinAblehnen() {
+        String meldung = "Ungültiger oder kombinierter Gutscheincode nicht erlaubt";
+
+        assertEquals(meldung, assertThrows(IllegalArgumentException.class,
+                () -> bestellungService.checkout("SAVE10,STUDENT20")).getMessage());
+        assertEquals(meldung, assertThrows(IllegalArgumentException.class,
+                () -> bestellungService.checkout("SAVE10 STUDENT20")).getMessage());
+        assertEquals(meldung, assertThrows(IllegalArgumentException.class,
+                () -> bestellungService.checkout("UNKNOWN")).getMessage());
         verify(bestellungRepository, never()).save(any());
     }
 }

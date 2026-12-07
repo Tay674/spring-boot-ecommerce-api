@@ -1,139 +1,195 @@
 <!doctype html>
 <html lang="de">
-  <head>
+<head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NothingRealToBuy – Der Shop für absolut nichts Echtes</title>
+    <title>NothingRealToBuy – Interaktiver Demo-Shop &amp; Feature-Showcase</title>
     <link rel="stylesheet" href="/css/style.css" />
-  </head>
-  <body>
-    <header>
-      <div class="brand">
-        <h1>NothingRealToBuy</h1>
-        <span
-          >Garantiert 100 % virtuelle Produkte – Bezahlen mit Luft &amp;
-          Liebe</span
-        >
-      </div>
-      <div class="nav-actions" id="userNav"></div>
-    </header>
+</head>
+<body>
 
-    <div class="container">
-      <div>
-<div class="panel hidden" id="adminPanel">
-    <h2 id="adminFormTitel">Admin-Bereich: Neues Produkt einstellen</h2>
-    <input type="hidden" id="editProdId">
+<header>
+    <div class="brand">
+        <h1>NothingRealToBuy <span class="demo-pill">LIVE DEMO</span></h1>
+        <span>Interaktives E-Commerce-Referenzprojekt – 100 % virtuell, 100 % echte Technik</span>
+    </div>
+    <div class="nav-actions" id="userNav"></div>
+</header>
 
-    <label for="prodName">Produktname</label>
-    <input type="text" id="prodName" placeholder="z. B. Unsichtbare Kaffeetasse">
-
-    <label for="prodBeschreibung">Beschreibung</label>
-    <input type="text" id="prodBeschreibung" placeholder="Kurze Produktbeschreibung">
-
-    <label for="prodBild">Bild-Pfad</label>
-    <input type="text" id="prodBild" placeholder="z. B. /images/magicMaus.png">
-
-    <div class="form-row">
-        <div class="form-group">
-            <label for="prodPreis">Aktueller Preis (€)</label>
-            <input type="number" step="0.01" min="0.01" id="prodPreis" placeholder="z. B. 19.99">
-        </div>
-        <div class="form-group">
-            <label for="prodAlterPreis">Alter Preis / UVP (€, optional)</label>
-            <input type="number" step="0.01" min="0.01" id="prodAlterPreis" placeholder="z. B. 29.99">
-        </div>
-        <div class="form-group">
-            <label for="prodBestand">Lagerbestand (Stück)</label>
-            <input type="number" min="0" id="prodBestand" placeholder="z. B. 25">
+<section class="hero-banner">
+    <div class="hero-content">
+        <h2>Ihr eigener Online-Shop – modular &amp; sicher gebaut</h2>
+        <p>Testen Sie alle Funktionen live: Vom Produktkatalog mit SALE-Badges über Gutscheincodes bis hin zum geschützten Admin-Dashboard.</p>
+        <div class="hero-badges">
+            <span>✓ JWT-Authentifizierung</span>
+            <span>✓ DSGVO-Datensparsamkeit</span>
+            <span>✓ Live-Lagerverwaltung</span>
+            <span>✓ Responsive Design</span>
         </div>
     </div>
+</section>
 
-    <div class="form-row">
-        <button class="btn-primary" id="adminSaveBtn" onclick="produktSpeichern()">Produkt veröffentlichen</button>
-        <button class="btn-outline-dark hidden" id="adminCancelBtn" onclick="bearbeitungAbbrechen()">Abbrechen</button>
-    </div>
-</div>
+<div class="container">
+    <div>
+        <!-- Admin: Produkt anlegen / bearbeiten -->
+        <div class="panel hidden" id="adminPanel">
+            <h2 id="adminFormTitel">Admin-Bereich: Neues Produkt einstellen</h2>
+            <input type="hidden" id="editProdId">
 
+            <label for="prodName">Produktname</label>
+            <input type="text" id="prodName" placeholder="z. B. Unsichtbare Kaffeetasse">
 
+            <label for="prodBeschreibung">Beschreibung</label>
+            <input type="text" id="prodBeschreibung" placeholder="Kurze Produktbeschreibung">
+
+            <label for="prodBild">Bild-Pfad</label>
+            <input type="text" id="prodBild" placeholder="z. B. /images/magicMaus.png">
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="prodPreis">Aktueller Preis (€)</label>
+                    <input type="number" step="0.01" min="0.01" id="prodPreis" placeholder="z. B. 19.99">
+                </div>
+                <div class="form-group">
+                    <label for="prodAlterPreis">Alter Preis / UVP (€, optional)</label>
+                    <input type="number" step="0.01" min="0.01" id="prodAlterPreis" placeholder="z. B. 29.99">
+                </div>
+                <div class="form-group">
+                    <label for="prodBestand">Lagerbestand (Stück)</label>
+                    <input type="number" min="0" id="prodBestand" placeholder="z. B. 25">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <button class="btn-primary" id="adminSaveBtn" onclick="produktSpeichern()">Produkt veröffentlichen</button>
+                <button class="btn-outline-dark hidden" id="adminCancelBtn" onclick="bearbeitungAbbrechen()">Abbrechen</button>
+            </div>
+        </div>
+
+        <!-- Admin: Alle Bestellungen -->
+        <div class="panel hidden" id="adminBestellungenPanel">
+            <h2>Admin-Bereich: Alle Kundenbestellungen</h2>
+            <div id="adminBestellungenListe"></div>
+        </div>
+
+        <!-- Produktkatalog mit Filter & Sortierung -->
         <div class="panel">
-          <h2>Produktkatalog</h2>
-          <input
-            type="text"
-            id="suchFeld"
-            placeholder="Nach Produkten suchen..."
-            oninput="ladeProdukte()"
-          />
-          <div class="produkt-grid" id="produktGrid"></div>
+            <div class="katalog-header">
+                <h2>Produktkatalog</h2>
+                <select id="sortSelect" class="status-select" onchange="produkteFilternUndRendern()">
+                    <option value="standard">Sortierung: Standard</option>
+                    <option value="preis-asc">Preis: Aufsteigend</option>
+                    <option value="preis-desc">Preis: Absteigend</option>
+                </select>
+            </div>
+
+            <input type="text" id="suchFeld" placeholder="Nach Produkten suchen..." oninput="ladeProdukte()" />
+
+            <div class="filter-bar">
+                <button class="filter-chip active" id="chip-alle" onclick="setzeFilter('alle')">Alle Produkte</button>
+                <button class="filter-chip" id="chip-sale" onclick="setzeFilter('sale')">Nur Angebote (SALE)</button>
+                <button class="filter-chip" id="chip-lager" onclick="setzeFilter('lager')">Sofort lieferbar</button>
+            </div>
+
+            <div class="produkt-grid" id="produktGrid"></div>
         </div>
 
+        <!-- Kunden-Bestellhistorie -->
         <div class="panel hidden" id="bestellungenPanel">
-          <h2>Meine Bestellungen</h2>
-          <div id="bestellungenListe"></div>
+            <h2>Meine Bestellungen</h2>
+            <div id="bestellungenListe"></div>
         </div>
-      </div>
+    </div>
 
-      <div class="panel hidden" id="adminBestellungenPanel">
-       <h2>Admin-Bereich: Alle Kundenbestellungen</h2>
-      <div id="adminBestellungenListe"></div>
-      </div>
-
-      <div>
+    <!-- Rechte Seitenleiste: Login & Warenkorb -->
+    <div>
         <div class="panel" id="authPanel">
-          <h2 id="authTitel">Anmelden</h2>
-          <input
-            type="text"
-            id="authUsername"
-            placeholder="Benutzername (z. B. admin)"
-          />
-          <input
-            type="email"
-            id="authEmail"
-            class="hidden"
-            placeholder="E-Mail-Adresse"
-          />
-          <input
-            type="password"
-            id="authPassword"
-            placeholder="Passwort (z. B. admin123)"
-          />
-          <button
-            class="btn-primary btn-full"
-            onclick="authAbsenden()"
-            id="authBtn"
-          >
-            Einloggen
-          </button>
-          <p class="auth-switch">
-            <a
-              href="#"
-              onclick="
-                authModusWechseln();
-                return false;
-              "
-              id="authSwitchText"
-              >Noch kein Konto? Jetzt registrieren</a
-            >
-          </p>
+            <h2 id="authTitel">Anmelden</h2>
+            <div class="demo-hint">
+                <strong>Schnell-Test:</strong><br>
+                Admin: <code>admin</code> / <code>admin123</code>
+            </div>
+            <input type="text" id="authUsername" placeholder="Benutzername" />
+            <input type="email" id="authEmail" class="hidden" placeholder="E-Mail-Adresse" />
+            <input type="password" id="authPassword" placeholder="Passwort" />
+            <button class="btn-primary btn-full" onclick="authAbsenden()" id="authBtn">Einloggen</button>
+            <p class="auth-switch">
+                <a href="#" onclick="authModusWechseln(); return false;" id="authSwitchText">Noch kein Konto? Jetzt registrieren</a>
+            </p>
         </div>
 
         <div class="panel hidden" id="warenkorbPanel">
-          <h2>Mein Warenkorb</h2>
-          <div id="warenkorbItems"></div>
-          <div class="gesamt-zeile">
-            <span>Gesamt:</span>
-            <span id="warenkorbGesamt">0.00 €</span>
-          </div>
-          <button class="btn-accent btn-full" onclick="checkoutAusfuehren()">
-            Jetzt verbindlich nichts kaufen
-          </button>
+            <h2>Mein Warenkorb <span class="badge-status" id="warenkorbCount">0</span></h2>
+            <div id="warenkorbItems"></div>
+
+            <div class="gutschein-box">
+                <input type="text" id="gutscheinInput" placeholder="Gutscheincode (z. B. SAVE10)">
+                <button class="btn-outline-dark" onclick="gutscheinAnwenden()">Einlösen</button>
+            </div>
+            <div id="rabattInfo" class="rabatt-info hidden"></div>
+
+            <div class="gesamt-zeile">
+                <span>Gesamt:</span>
+                <span id="warenkorbGesamt">0.00 €</span>
+            </div>
+            <button class="btn-accent btn-full" onclick="checkoutAusfuehren()">Jetzt verbindlich nichts kaufen</button>
         </div>
-      </div>
     </div>
+</div>
 
-    <div class="toast" id="toast"></div>
+<!-- Feature-Showcase & Paket-Übersicht für Interessenten -->
+<section class="showcase-section">
+    <div class="showcase-inner">
+        <h2>Modulare Shop-Pakete – Erweiterbar nach Ihren Wünschen</h2>
+        <p class="showcase-sub">Alle Funktionen auf dieser Demo-Seite sind modular aufgebaut und lassen sich je nach Projektumfang kombinieren:</p>
 
-   <script src="/js/admin.js"></script>
-  <script src="/js/app.js"></script>
+        <div class="pakete-grid">
+            <div class="paket-card">
+                <span class="paket-tag">Stufe 1</span>
+                <h3>Starter-Katalog</h3>
+                <p>Ideal für kleine Produktpräsentationen und lokale Anbieter.</p>
+                <ul>
+                    <li>✓ Moderner Produktkatalog &amp; Suche</li>
+                    <li>✓ Filter &amp; Sortierfunktionen</li>
+                    <li>✓ Mobiloptimiertes Design</li>
+                    <li>✓ Basis-Datenschutz &amp; Sicherheit</li>
+                </ul>
+                <div class="paket-footer">Basis-Ausstattung</div>
+            </div>
 
-  </body>
+            <div class="paket-card paket-highlight">
+                <span class="paket-tag tag-pro">Beliebtes Upgrade</span>
+                <h3>Business E-Commerce</h3>
+                <p>Kompletter Verkaufsablauf mit Kundenkonten und Rabattaktionen.</p>
+                <ul>
+                    <li>✓ Alles aus Starter-Katalog</li>
+                    <li>✓ Registrierung &amp; JWT-Login</li>
+                    <li>✓ Persistenter Warenkorb &amp; Checkout</li>
+                    <li>✓ SALE-Preise &amp; Gutscheincodes</li>
+                </ul>
+                <div class="paket-footer">+ Kunden- &amp; Warenkorb-Modul</div>
+            </div>
+
+            <div class="paket-card">
+                <span class="paket-tag">Stufe 3</span>
+                <h3>Pro &amp; Admin-Suite</h3>
+                <p>Volle Kontrolle über Sortiment, Bestellungen und Lagerbestände.</p>
+                <ul>
+                    <li>✓ Alles aus Business E-Commerce</li>
+                    <li>✓ Admin-Produktverwaltung (CRUD)</li>
+                    <li>✓ Bestellstatus &amp; Auto-Storno-Rückbuchung</li>
+                    <li>✓ DSGVO-Kunden-IDs &amp; REST-API</li>
+                </ul>
+                <div class="paket-footer">+ Vollständiges Admin-Backend</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script src="/js/showcase.js"></script>
+<script src="/js/admin.js"></script>
+<script src="/js/app.js"></script>
+</body>
 </html>

@@ -83,6 +83,7 @@ function ansichtAktualisieren() {
     document.getElementById('adminPanel').classList.toggle('hidden', !istAdmin);
     document.getElementById('adminBestellungenPanel').classList.toggle('hidden', !istAdmin);
 
+
     const nav = document.getElementById('userNav');
     if (eingeloggt) {
 
@@ -107,14 +108,17 @@ async function ladeProdukte() {
     const res = await fetch(url);
     const page = await res.json();
     geladeneProdukte = page.content;
+    produkteFilternUndRendern();
+}
 
+function renderProduktGrid(produkteListe) {
     const grid = document.getElementById('produktGrid');
     grid.innerHTML = '';
 
     const istAdmin = getRolle() === 'ADMIN';
     const fallbackSvg = "data:image/svg+xml;utf8,<svg xmlns='http://w3.org' width='300' height='160' viewBox='0 0 300 160'><rect width='300' height='160' fill='%23e2e8f0'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' fill='%2364748b' font-family='sans-serif' font-size='16'>NothingRealToBuy</text></svg>";
 
-    page.content.forEach(p => {
+    produkteListe.forEach(p => {
         const card = document.createElement('div');
         card.className = 'produkt-card';
         const ausverkauft = p.lagerbestand <= 0;
@@ -181,10 +185,14 @@ async function inDenWarenkorb(produktId) {
     }
 }
 
+
 async function ladeWarenkorb() {
     const res = await fetch('/api/warenkorb', { headers: authHeaders() });
     if (!res.ok) return;
     const wk = await res.json();
+
+    const gesamtArtikel = wk.items.reduce((summe, item) => summe + item.menge, 0);
+    document.getElementById('warenkorbCount').textContent = gesamtArtikel;
 
     const container = document.getElementById('warenkorbItems');
     container.innerHTML = wk.items.length === 0 ? '<p style="color:#64748b;">Dein Warenkorb ist noch leer.</p>' : '';
@@ -201,33 +209,29 @@ async function ladeWarenkorb() {
         container.appendChild(div);
     });
 
-    document.getElementById('warenkorbGesamt').textContent = Number(wk.gesamtpreis).toFixed(2) + ' €';
-}
+    const basisSumme = Number(wk.gesamtpreis);
+    const endSumme = aktiverRabattProzent > 0
+        ? basisSumme * (1 - aktiverRabattProzent / 100)
+        : basisSumme;
 
-async function ausWarenkorbEntfernen(produktId) {
-    const res = await fetch('/api/warenkorb/items/' + produktId, {
-        method: 'DELETE',
-        headers: authHeaders()
-    });
-    if (res.ok) {
-        ladeWarenkorb();
-    }
+    document.getElementById('warenkorbGesamt').textContent = endSumme.toFixed(2) + ' €';
 }
 
 async function checkoutAusfuehren() {
-    const res = await fetch('/api/bestellungen/checkout', {
+    const query = aktiverGutscheinCode ? '?gutschein=' + encodeURIComponent(aktiverGutscheinCode) : '';
+    const res = await fetch('/api/bestellungen/checkout' + query, {
         method: 'POST',
         headers: authHeaders()
     });
     const daten = await res.json();
     if (res.ok) {
         zeigeToast('Bestellung #' + daten.id + ' erfolgreich aufgegeben!');
+        gutscheinEntfernen(true);
         ladeWarenkorb();
         ladeBestellungen();
         if (getRolle() === 'ADMIN') {
-    ladeAlleBestellungen();
-}
-
+            ladeAlleBestellungen();
+        }
         ladeProdukte();
     } else {
         zeigeToast(daten.fehler || 'Checkout fehlgeschlagen', true);

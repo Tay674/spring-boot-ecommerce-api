@@ -110,7 +110,7 @@ async function ladeAlleBestellungen() {
             '<div class="bestellung-header">' +
                 '<div>' +
                     '<strong>Bestellung #' + Number(b.id) + '</strong> ' +
-                    '<span style="font-size:12px; color:#64748b;">(Kunde-ID: ' + Number(b.kundeId) + ')</span>' +
+                    '<span style="font-size:12px; color:#64748b;">(Kunden-ID: #' + Number(b.kundeId) + ')</span>' +
                 '</div>' +
                 '<select class="status-select" onchange="bestellStatusAendern(' + Number(b.id) + ', this.value)">' +
                     optionsHtml +

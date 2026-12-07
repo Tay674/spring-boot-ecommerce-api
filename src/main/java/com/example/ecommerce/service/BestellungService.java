@@ -1,6 +1,7 @@
 package com.example.ecommerce.service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -110,7 +111,14 @@ public class BestellungService {
 	
 	
 	
-	@Transactional public BestellungResponse checkout() {
+	@Transactional
+	public BestellungResponse checkout() {
+		return checkout(null);
+	}
+
+	@Transactional
+	public BestellungResponse checkout(String gutschein) {
+		BigDecimal rabattSatz = gutscheinRabatt(gutschein);
 		Benutzer benutzer = aktuellerBenutzer();
 		Warenkorb warenkorb = warenkorbRepository.findByBenutzer(benutzer).orElseThrow(() -> new IllegalArgumentException("Warenkorb ist leer"));
 		if (warenkorb.getItems().isEmpty()) throw new IllegalArgumentException("Warenkorb ist leer") ; 
@@ -119,13 +127,36 @@ public class BestellungService {
 		        .map(i -> new BestellPositionRequest(i.getProdukt().getId(), i.getMenge()))
 		        .toList();
 
-			warenkorb.getItems().stream().map(i -> new BestellPositionRequest(i.getProdukt().getId(), i.getMenge())).toList();
-			
-			BestellungResponse response = bestellungAufgeben(new BestellungRequest(positionen));
-			warenkorb.getItems().clear();
-			warenkorbRepository.save(warenkorb);
-			
-			return response;
+		BestellungResponse response = bestellungAufgeben(new BestellungRequest(positionen));
+		Bestellung bestellung = bestellungRepository.findById(response.id())
+				.orElseThrow(() -> new EntityNotFoundException("Gespeicherte Bestellung nicht gefunden"));
+
+		if (rabattSatz != null) {
+			BigDecimal rabatt = bestellung.getGesamtpreis()
+					.multiply(rabattSatz)
+					.setScale(2, RoundingMode.HALF_UP);
+			bestellung.setGesamtpreis(bestellung.getGesamtpreis().subtract(rabatt));
+			bestellung = bestellungRepository.save(bestellung);
+		}
+
+		warenkorb.getItems().clear();
+		warenkorbRepository.save(warenkorb);
+
+		return toResponse(bestellung);
+	}
+
+	private BigDecimal gutscheinRabatt(String gutschein) {
+		if (gutschein == null || gutschein.isEmpty()) {
+			return null;
+		}
+		if (gutschein.indexOf(',') >= 0 || gutschein.chars().anyMatch(Character::isWhitespace)) {
+			throw new IllegalArgumentException("Ungültiger oder kombinierter Gutscheincode nicht erlaubt");
+		}
+		return switch (gutschein) {
+			case "SAVE10" -> new BigDecimal("0.10");
+			case "STUDENT20" -> new BigDecimal("0.20");
+			default -> throw new IllegalArgumentException("Ungültiger oder kombinierter Gutscheincode nicht erlaubt");
+		};
 	}
 
 
@@ -136,8 +167,6 @@ public class BestellungService {
 				.map(this::toResponse)
 				.toList();
 	}
-	
-	
 	private Benutzer aktuellerBenutzer() {
 	    String username = SecurityContextHolder.getContext().getAuthentication().getName();
 	    return benutzerRepository.findByUsername(username)
