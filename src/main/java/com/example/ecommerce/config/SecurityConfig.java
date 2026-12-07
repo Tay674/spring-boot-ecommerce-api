@@ -37,7 +37,7 @@ public class SecurityConfig {
 		.csrf(csrf->csrf.disable())
 		.headers(headers->headers.frameOptions(frame->frame.disable()))
 		.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-		.authorizeHttpRequests(auth -> auth.requestMatchers("/", "/index.html", "/favicon.ico", "/images/**", "/api/auth/**", "/h2-console/**", "/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
+		.authorizeHttpRequests(auth -> auth.requestMatchers("/", "/index.html", "/favicon.ico", "/css/**", "/js/**", "/images/**", "/api/auth/**", "/h2-console/**", "/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
 		.requestMatchers(HttpMethod.GET, "/api/produkte/**").permitAll()
 		.anyRequest().authenticated()).addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
 		.authenticationProvider(authenticationProvider);
