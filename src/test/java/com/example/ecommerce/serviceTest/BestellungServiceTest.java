@@ -67,7 +67,7 @@ public class BestellungServiceTest {
 
     @Test
     void bestellungAufgeben_sollGesamtpreisBerechnenUndBestandReduzieren() {
-        Produkt tastatur = new Produkt("Keyboard", "Mechanisch", new BigDecimal("100.00"), 10,"Test-Url");
+        Produkt tastatur = new Produkt("Keyboard", "Mechanisch", new BigDecimal("100.00"), 10,"Test-Url",new BigDecimal("120.00"));
         tastatur.setId(1);
 
         when(produktRepository.findById(1)).thenReturn(Optional.of(tastatur));
@@ -83,7 +83,7 @@ public class BestellungServiceTest {
 
     @Test
     void bestellungAufgeben_sollExceptionWerfen_wennLagerbestandZuNiedrigIst() {
-        Produkt hub = new Produkt("USB-C Hub", "7-in-1", new BigDecimal("35.00"), 1,"Test-Url");
+        Produkt hub = new Produkt("USB-C Hub", "7-in-1", new BigDecimal("35.00"), 1,"Test-Url",new BigDecimal("40.00"));
         hub.setId(2);
 
         when(produktRepository.findById(2)).thenReturn(Optional.of(hub));

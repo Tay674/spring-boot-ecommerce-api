@@ -30,15 +30,19 @@ public class Produkt {
 	
 	private String bildUrl;
 	
+	@Column(precision = 10, scale = 2)
+	private BigDecimal alterPreis;
+
 	
 public Produkt() {}
 
-	public Produkt( String name, String beschreibung, BigDecimal preis,int lagerbestand,String bildUrl) {
+	public Produkt( String name, String beschreibung, BigDecimal preis,int lagerbestand,String bildUrl,BigDecimal alterPreis) {
 		this.name = name;
 		this.beschreibung = beschreibung;
 		this.preis = preis;
 		this.lagerbestand = lagerbestand;
 		this.bildUrl = bildUrl;
+		this.alterPreis = alterPreis;
 	}
 
 
@@ -95,6 +99,14 @@ public Produkt() {}
 	
 	public String getBildUrl() {
 		return bildUrl;
+	}
+
+	public void setAlterPreis(BigDecimal alterPreis){
+		this.alterPreis = alterPreis;
+	}
+
+	public BigDecimal getAlterPreis (){
+		return  alterPreis;
 	}
 
 }

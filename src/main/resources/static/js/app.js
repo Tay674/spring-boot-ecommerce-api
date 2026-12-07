@@ -7,7 +7,8 @@ function escapeHtml(text) {
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
+        .replace(/'/g, "\\'");
+
 }
 
 function zeigeToast(text, fehler = false) {
@@ -99,10 +100,12 @@ async function ladeProdukte() {
     const url = suche ? '/api/produkte?size=50&suche=' + encodeURIComponent(suche) : '/api/produkte?size=50';
     const res = await fetch(url);
     const page = await res.json();
+    geladeneProdukte = page.content;
 
     const grid = document.getElementById('produktGrid');
     grid.innerHTML = '';
 
+    const istAdmin = getRolle() === 'ADMIN';
     const fallbackSvg = "data:image/svg+xml;utf8,<svg xmlns='http://w3.org' width='300' height='160' viewBox='0 0 300 160'><rect width='300' height='160' fill='%23e2e8f0'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' fill='%2364748b' font-family='sans-serif' font-size='16'>NothingRealToBuy</text></svg>";
 
     page.content.forEach(p => {
@@ -110,16 +113,30 @@ async function ladeProdukte() {
         card.className = 'produkt-card';
         const ausverkauft = p.lagerbestand <= 0;
         const wenigBestand = p.lagerbestand > 0 && p.lagerbestand <= 5;
+        const imAngebot = p.alterPreis && Number(p.alterPreis) > Number(p.preis);
 
         const badgeClass = ausverkauft ? 'badge-out' : (wenigBestand ? 'badge-low' : 'badge-ok');
         const badgeText = ausverkauft ? 'Ausverkauft'
             : (wenigBestand ? 'Nur noch ' + p.lagerbestand + ' Stück!' : 'Auf Lager (' + p.lagerbestand + ')');
+
+        const saleHtml = imAngebot ? '<span class="sale-badge">SALE</span>' : '';
+        const preisHtml = imAngebot
+            ? '<span class="alter-preis">' + Number(p.alterPreis).toFixed(2) + ' €</span>' + Number(p.preis).toFixed(2) + ' €'
+            : Number(p.preis).toFixed(2) + ' €';
+
+        const adminButtons = istAdmin
+            ? '<div class="admin-card-actions">' +
+                  '<button class="btn-outline-dark" onclick="produktBearbeitenStarten(' + Number(p.id) + ')">Bearbeiten</button>' +
+                  '<button class="btn-danger" onclick="produktLoeschen(' + Number(p.id) + ', \'' + escapeHtml(p.name) + '\')">Löschen</button>' +
+              '</div>'
+            : '';
 
         const bildSrc = (p.bildUrl && p.bildUrl.trim() !== '') ? escapeHtml(p.bildUrl) : fallbackSvg;
 
         card.innerHTML =
             '<div>' +
                 '<div class="produkt-img-wrap">' +
+                    saleHtml +
                     '<img src="' + bildSrc + '" alt="' + escapeHtml(p.name) + '" onerror="this.src=\'' + fallbackSvg + '\'">' +
                     '<span class="lager-badge ' + badgeClass + '">' + badgeText + '</span>' +
                 '</div>' +
@@ -127,11 +144,12 @@ async function ladeProdukte() {
                 '<p>' + escapeHtml(p.beschreibung || 'Keine Beschreibung vorhanden.') + '</p>' +
             '</div>' +
             '<div>' +
-                '<div class="produkt-preis">' + Number(p.preis).toFixed(2) + ' €</div>' +
+                '<div class="produkt-preis">' + preisHtml + '</div>' +
                 '<button class="btn-primary btn-full" ' + (ausverkauft ? 'disabled' : '') +
                         ' onclick="inDenWarenkorb(' + Number(p.id) + ')">' +
                     (ausverkauft ? 'Nicht verfügbar' : '+ In den Warenkorb') +
                 '</button>' +
+                adminButtons +
             '</div>';
 
         grid.appendChild(card);
@@ -229,30 +247,5 @@ async function ladeBestellungen() {
     });
 }
 
-async function produktAnlegen() {
-    const body = {
-        name: document.getElementById('prodName').value,
-        beschreibung: document.getElementById('prodBeschreibung').value,
-        bildUrl: document.getElementById('prodBild').value.trim(),
-        preis: parseFloat(document.getElementById('prodPreis').value),
-        lagerbestand: parseInt(document.getElementById('prodBestand').value)
-    };
-    const res = await fetch('/api/produkte', {
-method: 'POST',
-headers: authHeaders(),
-body: JSON.stringify(body)
-});
-const daten = await res.json();
-if (res.ok) {
-zeigeToast('Produkt "' + daten.name + '" angelegt!');
-document.getElementById('prodName').value = '';
-document.getElementById('prodBeschreibung').value = '';
-document.getElementById('prodBild').value = '';
-document.getElementById('prodPreis').value = '';
-document.getElementById('prodBestand').value = '';
-ladeProdukte();
-} else {
-zeigeToast(daten.fehler || daten.name || daten.preis || 'Fehler beim Anlegen', true);
-}
-}
+
 ansichtAktualisieren();
