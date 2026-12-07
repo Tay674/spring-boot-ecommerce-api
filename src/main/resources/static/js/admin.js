@@ -575,9 +575,40 @@
         const szenario = szenarien[Math.floor(Math.random() * szenarien.length)];
 
         try {
+            let simulierterToken = localStorage.getItem('jwt_token');
+            let fallbackAufAktuellesKonto = false;
+            const loginRes = await fetch('/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: 'kunde', password: 'kunde123' })
+            });
+
+            if (loginRes.ok) {
+                const loginData = await loginRes.json();
+                if (typeof loginData.token === 'string' && loginData.token) {
+                    simulierterToken = loginData.token;
+                } else {
+                    fallbackAufAktuellesKonto = true;
+                }
+            } else {
+                fallbackAufAktuellesKonto = true;
+                console.warn('Demo-Kunde konnte nicht angemeldet werden. HTTP-Status:', loginRes.status);
+            }
+
+            if (fallbackAufAktuellesKonto) {
+                console.warn('Die Testbestellung wird mit dem aktuell angemeldeten Konto simuliert.');
+            }
+            if (!simulierterToken) {
+                throw new Error('Kein Token für die Testbestellung verfügbar.');
+            }
+
+            const simulierungsHeader = {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + simulierterToken
+            };
             const cartRes = await fetch('/api/warenkorb/items', {
                 method: 'POST',
-                headers: getAuthHeaders(),
+                headers: simulierungsHeader,
                 body: JSON.stringify({ produktId: zufallsProdukt.id, menge: 1 })
             });
             if (!cartRes.ok) {
@@ -586,7 +617,7 @@
 
             const checkoutRes = await fetch('/api/bestellungen/checkout', {
                 method: 'POST',
-                headers: getAuthHeaders(),
+                headers: simulierungsHeader,
                 body: JSON.stringify(szenario)
             });
             if (!checkoutRes.ok) {
@@ -598,7 +629,8 @@
             speichereAdminNotiz(neueBestellung.id, 'Demo-Szenario (automatisch erzeugt – bereit zur manuellen Prüfung)');
 
             await Promise.all([ladeAlleBestellungen(), ladeAdminProdukte()]);
-            zeigeMeldung('Fake-Bestellung #' + neueBestellung.id + ' (' + szenario.empfaengerName + ') erstellt!', 'success');
+            const kontoHinweis = fallbackAufAktuellesKonto ? ' (mit aktuellem Konto als Fallback)' : '';
+            zeigeMeldung('Fake-Bestellung #' + neueBestellung.id + ' (' + szenario.empfaengerName + ') erstellt!' + kontoHinweis, 'success');
         } catch (err) {
             zeigeMeldung(err.message, 'error');
         }
