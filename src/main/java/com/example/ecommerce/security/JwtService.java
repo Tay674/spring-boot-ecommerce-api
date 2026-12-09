@@ -13,11 +13,22 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 
 @Service
-
 public class JwtService {
 
-	@Value("${jwt.secret}") private String secret;
-	@Value("${jwt.expiration}") private long expiration;
+	private final String secret;
+	private final long expiration;
+
+	public JwtService(@Value("${jwt.secret}") String secret,
+			@Value("${jwt.expiration}") long expiration) {
+		if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+			throw new IllegalStateException("JWT-Schlüssel muss mindestens 32 UTF-8-Bytes lang sein.");
+		}
+		if (expiration <= 0) {
+			throw new IllegalStateException("JWT-Laufzeit muss größer als 0 sein.");
+		}
+		this.secret = secret;
+		this.expiration = expiration;
+	}
 	
 
 public String generateToken(UserDetails userDetails) {

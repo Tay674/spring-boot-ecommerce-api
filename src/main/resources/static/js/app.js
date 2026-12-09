@@ -49,9 +49,42 @@
         const token = localStorage.getItem('jwt_token');
         const headers = { 'Content-Type': 'application/json' };
         if (token) {
-            headers['Authorization'] = `Bearer ${token}`;
+            if (getUserInfo().loggedIn) {
+                headers['Authorization'] = `Bearer ${token}`;
+            } else {
+                invalidiereSitzung();
+            }
         }
         return headers;
+    }
+
+    function entferneSitzungsdaten() {
+        localStorage.removeItem('jwt_token');
+        localStorage.removeItem('jwt_rolle');
+        appState.warenkorb = { items: [], gesamtpreis: 0 };
+        if (typeof window.updateGlobalCartState === 'function') {
+            window.updateGlobalCartState(appState.warenkorb);
+        }
+    }
+
+    function invalidiereSitzung() {
+        entferneSitzungsdaten();
+        updateAuthUI();
+    }
+
+    async function fetchMitSitzung(url, optionen) {
+        const response = await fetch(url, optionen);
+        const pfad = typeof url === 'string' ? url : url.url;
+        const geschuetzterPfad = pfad.startsWith('/api/warenkorb')
+            || pfad.startsWith('/api/bestellungen/meine');
+        const gespeicherterToken = localStorage.getItem('jwt_token');
+        if (geschuetzterPfad && gespeicherterToken) {
+            const user = getUserInfo();
+            if (response.status === 401 || !user.loggedIn) {
+                invalidiereSitzung();
+            }
+        }
+        return response;
     }
 
     function parseJwtPayload(token) {
@@ -76,9 +109,8 @@
             return { loggedIn: false, username: null, isAdmin: false };
         }
         const payload = parseJwtPayload(token);
-        if (!payload || (payload.exp && payload.exp * 1000 < Date.now())) {
-            localStorage.removeItem('jwt_token');
-            localStorage.removeItem('jwt_rolle');
+        if (!payload || !Number.isFinite(payload.exp) || payload.exp * 1000 <= Date.now()) {
+            entferneSitzungsdaten();
             return { loggedIn: false, username: null, isAdmin: false };
         }
         const username = payload.sub || 'Benutzer';
@@ -436,7 +468,7 @@
         }
 
         try {
-            const response = await fetch('/api/warenkorb', {
+            const response = await fetchMitSitzung('/api/warenkorb', {
                 headers: getAuthHeaders()
             });
             if (!response.ok) {
@@ -473,7 +505,7 @@
         setMiniCartButtonsDisabled(true);
 
         try {
-            const response = await fetch(
+            const response = await fetchMitSitzung(
                 methode === 'DELETE' ? '/api/warenkorb/items/' + produktId : '/api/warenkorb/items',
                 {
                     method: methode,
@@ -589,7 +621,7 @@
         container.innerHTML = `<p class="muted">Bestellungen werden geladen...</p>`;
 
         try {
-            const response = await fetch('/api/bestellungen/meine', {
+            const response = await fetchMitSitzung('/api/bestellungen/meine', {
                 headers: getAuthHeaders()
             });
 

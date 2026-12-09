@@ -10,6 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.Version;
 
 @Entity
 public class Produkt {
@@ -17,6 +18,9 @@ public class Produkt {
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private int id;
+
+	@Version
+	private Long version;
 	
 	@Column(nullable = false)
 	private String name;

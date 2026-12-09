@@ -35,7 +35,7 @@ Das Projekt demonstriert praxisnahe Backend-Architektur für einen realistischen
 
 | Bereich | Technologien |
 | :--- | :--- |
-| **Backend** | Java 17 / 21, Spring Boot 4, Spring Web, Spring Data JPA, Spring Security (JWT) |
+| **Backend** | Java 21, Spring Boot 4, Spring Web, Spring Data JPA, Spring Security (JWT) |
 | **Datenbank** | H2 In-Memory Database (lokale Entwicklung & Tests) |
 | **API-Doku** | Springdoc OpenAPI / Swagger UI |
 | **Frontend** | HTML5, CSS3, Vanilla JavaScript (ES6+, modular ohne npm/Bundler) |
@@ -49,13 +49,13 @@ Das Projekt demonstriert praxisnahe Backend-Architektur für einen realistischen
 * Java **17** oder **21**
 * Kein separates Maven nötig (Maven Wrapper ist enthalten)
 
-### 1. Repository klonen & starten
+### 1. Repository klonen & im Entwicklungsprofil starten
 ```bash
 git clone https://github.com
 cd spring-boot-ecommerce-api
-./mvnw spring-boot:run
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
-*(Unter Windows PowerShell: `.\mvnw.cmd spring-boot:run`)*
+*(Unter Windows PowerShell: `.\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev`)*
 
 ### 2. Anwendung & API-Dokumentation öffnen
 * **Web-Shop (Frontend):** `http://localhost:8080`
@@ -71,7 +71,7 @@ cd spring-boot-ecommerce-api
 
 ## Demo-Zugänge & Gutscheincodes
 
-Beim Start der Anwendung werden automatisch Demo-Konten und Beispielprodukte initialisiert:
+Demo-Konten und Beispielprodukte werden nur mit dem ausdrücklich aktivierten Spring-Profil `dev` angelegt (`app.demo-data.enabled=true`). Im Standard- und PostgreSQL-Profil bleiben Demo-Daten deaktiviert:
 
 | Rolle | Benutzername | Passwort | Berechtigungen |
 | :--- | :--- | :--- | :--- |
@@ -81,6 +81,12 @@ Beim Start der Anwendung werden automatisch Demo-Konten und Beispielprodukte ini
 **Verfügbare Gutscheincodes im Checkout (max. 1 Code pro Bestellung):**
 * `SAVE10` – 10 % Rabatt auf den Warenkorb
 * `STUDENT20` – 20 % Rabatt auf den Warenkorb
+
+## PostgreSQL & Secrets
+
+Das Profil `postgres` erwartet `DB_PASSWORD` und `JWT_SECRET` als Umgebungsvariablen; der JWT-HMAC-Schlüssel muss mindestens 32 UTF-8-Bytes lang sein. `DB_URL` und `DB_USERNAME` können ebenfalls per Umgebung konfiguriert werden. Demo-Daten sind in diesem Profil deaktiviert.
+
+Für lokale H2-Entwicklung kann `JWT_SECRET` optional gesetzt werden; der eingebaute Fallback ist ausschließlich für lokale Entwicklung gedacht und wird im PostgreSQL-Profil nicht verwendet.
 
 ---
 

@@ -3,6 +3,8 @@ package com.example.ecommerce.config;
 import java.math.BigDecimal;
 
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -13,6 +15,8 @@ import com.example.ecommerce.repository.BenutzerRepository;
 import com.example.ecommerce.repository.ProduktRepository;
 
 @Component
+@Profile("dev & !postgres")
+@ConditionalOnProperty(name = "app.demo-data.enabled", havingValue = "true")
 public class DataInitializer implements CommandLineRunner {
 
     private final BenutzerRepository benutzerRepository;
@@ -35,6 +39,15 @@ public class DataInitializer implements CommandLineRunner {
                 "admin@shop.de",
                 passwordEncoder.encode("admin123"),
                 Rolle.ADMIN
+            ));
+        }
+
+        if (!benutzerRepository.existsByUsername("kunde")) {
+            benutzerRepository.save(new Benutzer(
+                "kunde",
+                "kunde@shop.de",
+                passwordEncoder.encode("kunde123"),
+                Rolle.CUSTOMER
             ));
         }
 

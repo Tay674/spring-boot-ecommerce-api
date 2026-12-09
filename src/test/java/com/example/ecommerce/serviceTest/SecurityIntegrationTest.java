@@ -1,6 +1,7 @@
 package com.example.ecommerce.serviceTest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -12,6 +13,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -99,7 +101,69 @@ class SecurityIntegrationTest {
     void produktkatalogIstOeffentlichErreichbar() throws Exception {
         mockMvc.perform(get("/api/produkte"))
                 .andExpect(status().isOk())
+                .andExpect(header().string("X-Frame-Options", "DENY"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Referrer-Policy", "strict-origin-when-cross-origin"))
                 .andExpect(jsonPath("$.content").isArray());
+    }
+
+    @Test
+    void registrierungLehntPasswoerterAusserhalbDerLaengeAb() throws Exception {
+        for (String passwort : List.of("kurz123", "x".repeat(73))) {
+            String body = objectMapper.writeValueAsString(java.util.Map.of(
+                    "username", "neuer-kunde",
+                    "email", "neuer-kunde@example.test",
+                    "password", passwort));
+            mockMvc.perform(post("/api/auth/register")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.password").exists());
+        }
+    }
+
+    @Test
+    void loginBegrenztAnfragenProIpAufZehnProMinute() throws Exception {
+        String body = """
+                {"username":"nicht-vorhanden","password":"ungueltig123"}
+                """;
+        for (int i = 0; i < 10; i++) {
+            mockMvc.perform(post("/api/auth/login")
+                            .with(anfrage -> {
+                                anfrage.setRemoteAddr("198.51.100.27");
+                                return anfrage;
+                            })
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        mockMvc.perform(post("/api/auth/login")
+                        .with(anfrage -> {
+                            anfrage.setRemoteAddr("198.51.100.27");
+                            return anfrage;
+                        })
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.fehler").exists());
+    }
+
+    @Test
+    void interneFehlerAntwortEnthaeltKeineStacktraceOderSqlDetails() throws Exception {
+        String body = mockMvc.perform(get("/api/produkte")
+                        .param("sort", "nichtVorhandenesProduktfeld"))
+                .andExpect(status().isInternalServerError())
+                .andReturn()
+                .getResponse()
+                .getContentAsString()
+                .toLowerCase(java.util.Locale.ROOT);
+
+        assertFalse(body.contains("stacktrace"));
+        assertFalse(body.contains("java.lang"));
+        assertFalse(body.contains("select "));
+        assertFalse(body.contains("org.hibernate"));
+        assertTrue(body.contains("interner serverfehler"));
     }
 
     @Test

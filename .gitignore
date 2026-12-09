@@ -34,3 +34,6 @@ build/
 
 data/
 uploads/
+.env
+.env.*
+!.env.example

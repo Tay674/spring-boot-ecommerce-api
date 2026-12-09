@@ -1,5 +1,7 @@
 package com.example.ecommerce.service;
 
+import java.nio.charset.StandardCharsets;
+
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -36,6 +38,7 @@ public class AuthService {
 	
 	
 	public AuthResponse register(RegisterRequest registerRequest) {
+		validiereBcryptPasswort(registerRequest.password());
 		if(benutzerRepository.existsByUsername(registerRequest.username()) || benutzerRepository.existsByEmail(registerRequest.email())) {
 			throw new IllegalArgumentException("Username oder E-Mail bereits vergeben");
 		}
@@ -50,6 +53,7 @@ public class AuthService {
 	}
 	
 	public AuthResponse login(LoginRequest request) {
+	validiereBcryptPasswort(request.password());
 	authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(request.username(), request.password()));
 		
 	UserDetails userDetails = customUserDetailsService.loadUserByUsername(request.username()); 
@@ -58,6 +62,12 @@ public class AuthService {
 	
 	return new AuthResponse(token, benutzer.getUsername(), benutzer.getRolle().name());
 	
+	}
+
+	private void validiereBcryptPasswort(String passwort) {
+		if (passwort.getBytes(StandardCharsets.UTF_8).length > 72) {
+			throw new IllegalArgumentException("Passwort darf höchstens 72 UTF-8-Bytes umfassen");
+		}
 	}
 	
 
