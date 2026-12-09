@@ -54,19 +54,17 @@ public class WarenkorbService {
 		Produkt produkt = produktRepository.findById(request.produktId()).orElseThrow(() -> new EntityNotFoundException("Produkt nicht gefunden"));
 		Optional<WarenkorbItem> vorhanden = warenkorb.getItems().stream().filter(i -> i.getProdukt().getId() == produkt.getId()).findFirst();
 		if(vorhanden.isPresent()) {
-		
-		int neueMenge = vorhanden.get().getMenge() + request.menge();
-		if (produkt.getLagerbestand() < neueMenge) { 
-			throw new IllegalArgumentException("Nicht genügend Lagerbestand für: " + produkt.getName());
-		}
-		vorhanden.get().setMenge(neueMenge);
+			if (produkt.getLagerbestand() < request.menge()) {
+				throw new IllegalArgumentException("Nicht genügend Lagerbestand für: " + produkt.getName());
+			}
+			vorhanden.get().setMenge(request.menge());
 		}else {
 			if (produkt.getLagerbestand() < request.menge()) 
 				throw new IllegalArgumentException("Nicht genügend Lagerbestand für: " + produkt.getName());
-			 warenkorb.addItem(new WarenkorbItem(warenkorb, produkt, request.menge()));
+			warenkorb.addItem(new WarenkorbItem(warenkorb, produkt, request.menge()));
 		}
 		 
-		  return toResponse(warenkorbRepository.save(warenkorb));
+		return toResponse(warenkorbRepository.save(warenkorb));
 	}
 	
 	@Transactional
@@ -106,6 +104,7 @@ public class WarenkorbService {
 	                        item.getProdukt().getId(),
 	                        item.getProdukt().getName(),
 	                        einzelpreis,
+	                        item.getProdukt().getAlterPreis(),
 	                        item.getMenge(),
 	                        zwischensumme
 	                );

@@ -8,6 +8,8 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
+import com.example.ecommerce.model.ProduktKategorie;
+
 public record ProduktRequest(
 		@NotBlank(message = "Produktname darf nicht leer sein") String name,
 		String beschreibung,
@@ -16,7 +18,12 @@ public record ProduktRequest(
 		String bildUrl,
 		@DecimalMin(value ="0.01") 
 		BigDecimal alterPreis,
-		LocalDateTime saleBis
+		LocalDateTime saleBis,
+		@NotNull(message = "Produktkategorie ist erforderlich") ProduktKategorie kategorie
 		) {
 
+	public ProduktRequest(String name, String beschreibung, BigDecimal preis, int lagerbestand,
+			String bildUrl, BigDecimal alterPreis, LocalDateTime saleBis) {
+		this(name, beschreibung, preis, lagerbestand, bildUrl, alterPreis, saleBis, ProduktKategorie.SONSTIGES);
+	}
 }

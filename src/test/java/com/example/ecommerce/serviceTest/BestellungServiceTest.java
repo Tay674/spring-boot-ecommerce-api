@@ -15,9 +15,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.example.ecommerce.dto.BestellPositionRequest;
 import com.example.ecommerce.dto.BestellungRequest;
@@ -132,6 +134,7 @@ class BestellungServiceTest {
         assertEquals("Max Mustermann", response.empfaengerName());
         assertEquals("Recklinghausen", response.ort());
         assertEquals("PAYPAL", response.zahlungsart());
+        assertEquals("SAVE10", response.gutschein());
         assertEquals(0, warenkorb.getItems().size());
     }
 
@@ -149,6 +152,43 @@ class BestellungServiceTest {
         BestellungResponse response = bestellungService.checkout(demoCheckout("STUDENT20"));
 
         assertEquals(new BigDecimal("15.99"), response.gesamtpreis());
+    }
+
+    @Test
+    void checkout_lehntGutscheinBeiAusschliesslichenSaleArtikelnAb() {
+        mockEingeloggtenBenutzer();
+        testProdukt.setAlterPreis(new BigDecimal("60.00"));
+        Warenkorb warenkorb = new Warenkorb(testBenutzer);
+        warenkorb.addItem(new WarenkorbItem(warenkorb, testProdukt, 1));
+        when(warenkorbRepository.findByBenutzer(testBenutzer)).thenReturn(Optional.of(warenkorb));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> bestellungService.checkout(demoCheckout("SAVE10")));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals("Gutscheine können nicht auf bereits reduzierte SALE-Artikel angewendet werden.",
+                exception.getReason());
+    }
+
+    @Test
+    void checkout_berechnetGutscheinNurAufRegulaereArtikelImGemischtenWarenkorb() {
+        mockEingeloggtenBenutzer();
+        Produkt saleProdukt = new Produkt("Sale Tastatur", "Reduziert",
+                new BigDecimal("50.00"), 10, "/images/keyboard.png", new BigDecimal("70.00"));
+        saleProdukt.setId(101);
+        Warenkorb warenkorb = new Warenkorb(testBenutzer);
+        warenkorb.addItem(new WarenkorbItem(warenkorb, testProdukt, 1));
+        warenkorb.addItem(new WarenkorbItem(warenkorb, saleProdukt, 1));
+
+        when(warenkorbRepository.findByBenutzer(testBenutzer)).thenReturn(Optional.of(warenkorb));
+        when(produktRepository.findById(100)).thenReturn(Optional.of(testProdukt));
+        when(produktRepository.findById(101)).thenReturn(Optional.of(saleProdukt));
+        when(bestellungRepository.save(any(Bestellung.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        BestellungResponse response = bestellungService.checkout(demoCheckout("SAVE10"));
+
+        assertEquals(new BigDecimal("95.00"), response.gesamtpreis());
+        assertEquals("SAVE10", response.gutschein());
     }
 
   @Test

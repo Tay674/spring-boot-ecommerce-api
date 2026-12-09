@@ -4,9 +4,12 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.example.ecommerce.dto.BestellPositionRequest;
 import com.example.ecommerce.dto.BestellPositionResponse;
@@ -54,12 +57,30 @@ public class BestellungService {
     @Transactional
     public BestellungResponse checkout(CheckoutRequest request) {
         BigDecimal rabattSatz = gutscheinRabatt(request.gutschein());
+        String gutscheinCode = rabattSatz == null ? null : request.gutschein().toUpperCase(Locale.ROOT);
         Benutzer benutzer = aktuellerBenutzer();
 
         Warenkorb warenkorb = warenkorbRepository.findByBenutzer(benutzer)
                 .orElseThrow(() -> new IllegalArgumentException("Warenkorb ist leer"));
         if (warenkorb.getItems().isEmpty()) {
             throw new IllegalArgumentException("Warenkorb ist leer");
+        }
+
+        BigDecimal regulaereZwischensumme = BigDecimal.ZERO;
+        boolean hatRegulaereArtikel = false;
+        for (var item : warenkorb.getItems()) {
+            Produkt produkt = item.getProdukt();
+            if (!istSaleArtikel(produkt)) {
+                hatRegulaereArtikel = true;
+                regulaereZwischensumme = regulaereZwischensumme.add(
+                        produkt.getPreis().multiply(BigDecimal.valueOf(item.getMenge())));
+            }
+        }
+
+        if (rabattSatz != null && !hatRegulaereArtikel) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Gutscheine können nicht auf bereits reduzierte SALE-Artikel angewendet werden.");
         }
 
         List<BestellPositionRequest> positionen = warenkorb.getItems().stream()
@@ -69,10 +90,11 @@ public class BestellungService {
         Bestellung bestellung = erstelleBestellungEntity(new BestellungRequest(positionen));
 
         if (rabattSatz != null) {
-            BigDecimal rabatt = bestellung.getGesamtpreis()
+            BigDecimal rabatt = regulaereZwischensumme
                     .multiply(rabattSatz)
                     .setScale(2, RoundingMode.HALF_UP);
             bestellung.setGesamtpreis(bestellung.getGesamtpreis().subtract(rabatt));
+            bestellung.setGutschein(gutscheinCode);
         }
 
         bestellung.setEmpfaengerName(request.empfaengerName());
@@ -161,11 +183,16 @@ public class BestellungService {
         if (!gutschein.equals(gutschein.trim()) || !gutschein.matches("^[A-Za-z0-9]{4,15}$")) {
             throw new IllegalArgumentException("Ungültiger oder kombinierter Gutscheincode nicht erlaubt");
         }
-        return switch (gutschein.toUpperCase()) {
+        return switch (gutschein.toUpperCase(Locale.ROOT)) {
             case "SAVE10" -> new BigDecimal("0.10");
             case "STUDENT20" -> new BigDecimal("0.20");
             default -> throw new IllegalArgumentException("Unbekannter Gutscheincode: " + gutschein);
         };
+    }
+
+    private boolean istSaleArtikel(Produkt produkt) {
+        return produkt.getAlterPreis() != null
+                && produkt.getAlterPreis().compareTo(produkt.getPreis()) > 0;
     }
 
     private Benutzer aktuellerBenutzer() {
@@ -199,7 +226,8 @@ public class BestellungService {
                 b.getStrasse(),
                 b.getPlz(),
                 b.getOrt(),
-                b.getZahlungsart()
+                b.getZahlungsart(),
+                b.getGutschein()
         );
     }
 }

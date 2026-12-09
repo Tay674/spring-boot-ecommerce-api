@@ -84,6 +84,14 @@
 
                 <div class="catalog-toolbar">
                     <input type="search" id="search-input" class="input-search" placeholder="Produkt suchen..." aria-label="Produkt suchen">
+                    <select id="category-filter" class="input-select" aria-label="Kategorie filtern">
+                        <option value="ALLE">Alle Kategorien</option>
+                        <option value="EINGABEGERAETE">Eingabegeräte</option>
+                        <option value="ZUBEHOER">Zubehör</option>
+                        <option value="AUDIO">Audio</option>
+                        <option value="MONITORE">Monitore</option>
+                        <option value="SONSTIGES">Sonstiges</option>
+                    </select>
                     <select id="sort-select" class="input-select" aria-label="Sortierung">
                         <option value="standard">Sortierung: Standard</option>
                         <option value="preis-asc">Preis: aufsteigend</option>
@@ -258,6 +266,17 @@
                         <div class="form-group">
                             <label for="admin-prod-beschreibung">Beschreibung *</label>
                             <textarea id="admin-prod-beschreibung" rows="3" required maxlength="500"></textarea>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="admin-prod-kategorie">Kategorie *</label>
+                            <select id="admin-prod-kategorie" required>
+                                <option value="EINGABEGERAETE">Eingabegeräte</option>
+                                <option value="ZUBEHOER">Zubehör</option>
+                                <option value="AUDIO">Audio</option>
+                                <option value="MONITORE">Monitore</option>
+                                <option value="SONSTIGES">Sonstiges</option>
+                            </select>
                         </div>
 
                         <div class="form-row-2">

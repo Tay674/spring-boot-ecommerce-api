@@ -45,7 +45,7 @@ public class ProduktService {
 	public ProduktResponse neuesProdukt(ProduktRequest request) {
 		BigDecimal alterPreis = validiereUndNormalisiereAlterPreis(request);
 		Produkt produkt = new Produkt(request.name(), request.beschreibung(), request.preis(), request.lagerbestand(),
-				request.bildUrl(), alterPreis, alterPreis == null ? null : request.saleBis());
+				request.bildUrl(), alterPreis, alterPreis == null ? null : request.saleBis(), request.kategorie());
 		return toResponse(produktRepository.save(produkt));
 	}
 
@@ -60,6 +60,7 @@ public class ProduktService {
 		produkt.setPreis(request.preis());
 		produkt.setLagerbestand(request.lagerbestand());
 		produkt.setBildUrl(request.bildUrl());
+		produkt.setKategorie(request.kategorie());
 		produkt.setAlterPreis(alterPreis);
 		produkt.setSaleBis(alterPreis == null ? null : request.saleBis());
 		return toResponse(produktRepository.save(produkt));
@@ -82,7 +83,8 @@ public class ProduktService {
 				p.getLagerbestand(),
 				p.getBildUrl(),
 				p.getAlterPreis(),
-				p.getSaleBis());
+				p.getSaleBis(),
+				p.getKategorie());
 	}
 
 	@Transactional

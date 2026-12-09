@@ -7,6 +7,13 @@
 
     const STORAGE_KEY_BUNDLES = 'nrtb_showcase_bundles';
     const STORAGE_KEY_ORDER_NOTES = 'nrtb_admin_order_notes';
+    const KATEGORIE_LABELS = {
+        EINGABEGERAETE: 'Eingabegeräte',
+        ZUBEHOER: 'Zubehör',
+        AUDIO: 'Audio',
+        MONITORE: 'Monitore',
+        SONSTIGES: 'Sonstiges'
+    };
 
     const DEFAULT_BUNDLES = [
         {
@@ -146,6 +153,8 @@
 
             metaWrap.appendChild(meta);
             infoBox.appendChild(title);
+            infoBox.appendChild(createEl('span', 'badge-category',
+                KATEGORIE_LABELS[p.kategorie] || p.kategorie || 'Sonstiges'));
             infoBox.appendChild(metaWrap);
 
             const btnRow = createEl('div', 'btn-row');
@@ -174,6 +183,7 @@
         document.getElementById('admin-prod-id').value = produkt.id;
         document.getElementById('admin-prod-name').value = produkt.name || '';
         document.getElementById('admin-prod-beschreibung').value = produkt.beschreibung || '';
+        document.getElementById('admin-prod-kategorie').value = produkt.kategorie || 'SONSTIGES';
         document.getElementById('admin-prod-preis').value = produkt.preis ?? '';
         document.getElementById('admin-prod-alter-preis').value = produkt.alterPreis ?? '';
         document.getElementById('admin-prod-bestand').value = produkt.lagerbestand ?? 0;
@@ -235,6 +245,7 @@
         const payload = {
             name: document.getElementById('admin-prod-name').value.trim(),
             beschreibung: document.getElementById('admin-prod-beschreibung').value.trim(),
+            kategorie: document.getElementById('admin-prod-kategorie').value,
             preis: parseFloat(document.getElementById('admin-prod-preis').value),
             alterPreis: alterPreisVal ? parseFloat(alterPreisVal) : null,
             lagerbestand: parseInt(document.getElementById('admin-prod-bestand').value, 10),
@@ -485,6 +496,9 @@
             const subLine = createEl('div', 'muted');
             subLine.appendChild(createEl('small', '', datum + ' | Zahlung: ' + (b.zahlungsart || '-')));
             leftInfo.appendChild(subLine);
+            if (b.gutschein) {
+                leftInfo.appendChild(createEl('span', 'badge-coupon', 'Gutschein: ' + b.gutschein));
+            }
 
             const actionsBox = createEl('div', 'admin-order-actions');
             actionsBox.appendChild(createEl('strong', 'order-total', formatEuro(b.gesamtpreis)));
@@ -573,6 +587,11 @@
             { empfaengerName: 'Mia Hoffmann', strasse: 'Universitätsstraße 102', plz: '44789', ort: 'Bochum', zahlungsart: 'KREDITKARTE', gutschein: 'STUDENT20' }
         ];
         const szenario = szenarien[Math.floor(Math.random() * szenarien.length)];
+        const istSaleArtikel = zufallsProdukt.alterPreis != null
+            && Number(zufallsProdukt.alterPreis) > Number(zufallsProdukt.preis);
+        if (istSaleArtikel) {
+            delete szenario.gutschein;
+        }
 
         try {
             let simulierterToken = localStorage.getItem('jwt_token');

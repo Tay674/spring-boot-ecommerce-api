@@ -8,6 +8,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 
 @Entity
 public class Produkt {
@@ -21,6 +23,9 @@ public class Produkt {
 	
 	
 	private String beschreibung;
+
+	@Enumerated(EnumType.STRING)
+	private ProduktKategorie kategorie = ProduktKategorie.SONSTIGES;
 	
 	
 	@Column(nullable = false, precision = 10, scale = 2)
@@ -45,6 +50,11 @@ public Produkt() {}
 
 	public Produkt(String name, String beschreibung, BigDecimal preis, int lagerbestand, String bildUrl,
 			BigDecimal alterPreis, LocalDateTime saleBis) {
+		this(name, beschreibung, preis, lagerbestand, bildUrl, alterPreis, saleBis, ProduktKategorie.SONSTIGES);
+	}
+
+	public Produkt(String name, String beschreibung, BigDecimal preis, int lagerbestand, String bildUrl,
+			BigDecimal alterPreis, LocalDateTime saleBis, ProduktKategorie kategorie) {
 		this.name = name;
 		this.beschreibung = beschreibung;
 		this.preis = preis;
@@ -52,6 +62,7 @@ public Produkt() {}
 		this.bildUrl = bildUrl;
 		this.alterPreis = alterPreis;
 		this.saleBis = saleBis;
+		this.kategorie = kategorie == null ? ProduktKategorie.SONSTIGES : kategorie;
 	}
 
 
@@ -82,6 +93,14 @@ public Produkt() {}
 
 	public void setBeschreibung(String beschreibung) {
 		this.beschreibung = beschreibung;
+	}
+
+	public ProduktKategorie getKategorie() {
+		return kategorie;
+	}
+
+	public void setKategorie(ProduktKategorie kategorie) {
+		this.kategorie = kategorie == null ? ProduktKategorie.SONSTIGES : kategorie;
 	}
 
 

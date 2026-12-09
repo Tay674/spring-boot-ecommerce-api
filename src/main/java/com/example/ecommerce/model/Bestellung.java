@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-import jakarta.annotation.Nullable;
+
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -47,6 +47,7 @@ public class Bestellung {
 	private String plz;
 	private String ort;
 	private String zahlungsart;
+	private String gutschein;
 	
 	public Bestellung() {};
 	
@@ -162,5 +163,12 @@ public void addPosition(BestellPosition position) {
 		this.zahlungsart = zahlungsart;
 	}
 
+	public String getGutschein() {
+		return gutschein;
+	}
+
+	public void setGutschein(String gutschein) {
+		this.gutschein = gutschein;
+	}
 
 }

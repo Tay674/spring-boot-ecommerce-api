@@ -14,8 +14,17 @@
         gesamtSeiten: 1,
         suchbegriff: '',
         aktiverFilter: 'ALLE',
+        kategorieFilter: 'ALLE',
         sortierung: 'standard',
         authModus: 'login'
+    };
+
+    const KATEGORIE_LABELS = {
+        EINGABEGERAETE: 'Eingabegeräte',
+        ZUBEHOER: 'Zubehör',
+        AUDIO: 'Audio',
+        MONITORE: 'Monitore',
+        SONSTIGES: 'Sonstiges'
     };
 
     function formatEuro(wert) {
@@ -312,6 +321,10 @@
             liste = liste.filter(p => Number(p.lagerbestand) > 0);
         }
 
+        if (appState.kategorieFilter !== 'ALLE') {
+            liste = liste.filter(p => (p.kategorie || 'SONSTIGES') === appState.kategorieFilter);
+        }
+
         if (appState.sortierung === 'preis-asc') {
             liste.sort((a, b) => Number(a.preis) - Number(b.preis));
         } else if (appState.sortierung === 'preis-desc') {
@@ -360,6 +373,7 @@
                 : '<strong class="current-price">' + formatEuro(p.preis) + '</strong>';
 
             const stockBadge = getBestandsBadgeHtml(bestand);
+            const kategorie = KATEGORIE_LABELS[p.kategorie] || p.kategorie || 'Sonstiges';
             const disabledAttr = bestand <= 0 ? 'disabled' : '';
             const btnText = bestand > 0 ? 'In den Warenkorb' : 'Nicht verfügbar';
 
@@ -371,6 +385,7 @@
                     '</div>' +
                     '<div class="product-body">' +
                         '<h3 class="product-title">' + name + '</h3>' +
+                        '<span class="badge-category">' + escapeHtml(kategorie) + '</span>' +
                         '<p class="product-desc">' + beschreibung + '</p>' +
                         '<div class="product-meta">' +
                             '<div class="product-price-box">' + preisHtml + '</div>' +
@@ -437,25 +452,41 @@
 
         const bestehend = (appState.warenkorb.items || []).find(i => Number(i.produktId) === produktId);
         const zielMenge = (bestehend ? Number(bestehend.menge) : 0) + deltaMenge;
+        await aktualisiereWarenkorbMenge(produktId, zielMenge, null, 'Warenkorb aktualisiert.');
+    }
+
+    async function aktualisiereWarenkorbMenge(produktId, neueMenge, ausloeser, erfolgsmeldung) {
+        const row = ausloeser ? ausloeser.closest('.mini-cart-item') : null;
+        const buttons = row ? Array.from(row.querySelectorAll('button')) : [];
+        buttons.forEach(button => { button.disabled = true; });
 
         try {
-            const response = await fetch('/api/warenkorb/items', {
-                method: 'POST',
-                headers: getAuthHeaders(),
-                body: JSON.stringify({ produktId, menge: zielMenge })
-            });
+            const response = neueMenge > 0
+                ? await fetch('/api/warenkorb/items', {
+                    method: 'POST',
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({ produktId, menge: neueMenge })
+                })
+                : await fetch('/api/warenkorb/items/' + produktId, {
+                    method: 'DELETE',
+                    headers: getAuthHeaders()
+                });
 
             if (!response.ok) {
                 const err = await response.json().catch(() => ({}));
-                throw new Error(err.message || 'Artikel konnte nicht hinzugefügt werden.');
+                throw new Error(err.message || 'Warenkorb konnte nicht aktualisiert werden.');
             }
 
             appState.warenkorb = await response.json();
             renderMiniCart();
             updateNavCartBadge();
-            window.showGlobalAlert('Warenkorb aktualisiert.', 'success');
+            if (erfolgsmeldung) window.showGlobalAlert(erfolgsmeldung, 'success');
         } catch (err) {
-            window.showGlobalAlert(err.message, 'error');
+            window.showGlobalAlert(err.message || 'Warenkorb konnte nicht aktualisiert werden.', 'error');
+        } finally {
+            if (row && row.isConnected) {
+                buttons.forEach(button => { button.disabled = false; });
+            }
         }
     }
 
@@ -481,15 +512,51 @@
         }
 
         listEl.innerHTML = items.map(item => {
+            const produktId = Number(item.produktId ?? item.id ?? item.produkt?.id);
+            const menge = Number(item.menge) || 0;
             const name = escapeHtml(item.produktName || item.name || 'Artikel');
             const preis = formatEuro(item.zwischensumme ?? ((item.einzelpreis || item.preis || 0) * item.menge));
             return `
-                <div class="mini-cart-item">
-                    <span>${escapeHtml(item.menge)}&times; ${name}</span>
-                    <strong>${preis}</strong>
+                <div class="mini-cart-item" data-produkt-id="${escapeHtml(produktId)}">
+                    <div class="mini-cart-item-info">
+                        <span>${name}</span>
+                        <strong>${preis}</strong>
+                    </div>
+                    <div class="mini-cart-controls" aria-label="Menge für ${name} ändern">
+                        <button type="button" class="mini-cart-qty-button js-mini-cart-dec" data-id="${escapeHtml(produktId)}" data-menge="${menge}" aria-label="Menge verringern">-</button>
+                        <span class="mini-cart-qty">${escapeHtml(menge)}</span>
+                        <button type="button" class="mini-cart-qty-button js-mini-cart-inc" data-id="${escapeHtml(produktId)}" data-menge="${menge}" aria-label="Menge erhöhen">+</button>
+                        <button type="button" class="mini-cart-qty-button mini-cart-remove js-mini-cart-del" data-id="${escapeHtml(produktId)}" aria-label="Artikel entfernen">&times;</button>
+                    </div>
                 </div>
             `;
         }).join('');
+
+        listEl.querySelectorAll('.js-mini-cart-dec').forEach(button => {
+            button.addEventListener('click', () => {
+                aktualisiereWarenkorbMenge(
+                    Number(button.dataset.id),
+                    Math.max(0, Number(button.dataset.menge) - 1),
+                    button
+                );
+            });
+        });
+
+        listEl.querySelectorAll('.js-mini-cart-inc').forEach(button => {
+            button.addEventListener('click', () => {
+                aktualisiereWarenkorbMenge(
+                    Number(button.dataset.id),
+                    Number(button.dataset.menge) + 1,
+                    button
+                );
+            });
+        });
+
+        listEl.querySelectorAll('.js-mini-cart-del').forEach(button => {
+            button.addEventListener('click', () => {
+                aktualisiereWarenkorbMenge(Number(button.dataset.id), 0, button);
+            });
+        });
     }
     // =========================================================
     // ANSICHT 3: MEINE BESTELLUNGEN
@@ -556,6 +623,7 @@
                         </div>
                         <div class="order-badges">
                             <span class="status-badge status-${status.toLowerCase()}">${status}</span>
+                            ${b.gutschein ? `<span class="badge-coupon">Gutschein: ${escapeHtml(b.gutschein)}</span>` : ''}
                         </div>
                     </div>
 
@@ -631,6 +699,7 @@
 
     function initCatalogControls() {
         const searchInput = document.getElementById('search-input');
+        const categoryFilter = document.getElementById('category-filter');
         const sortSelect = document.getElementById('sort-select');
         const btnPrev = document.getElementById('btn-prev-page');
         const btnNext = document.getElementById('btn-next-page');
@@ -651,6 +720,14 @@
             sortSelect.addEventListener('change', () => {
                 appState.sortierung = sortSelect.value;
                 renderProduktGrid();
+            });
+        }
+
+        if (categoryFilter) {
+            categoryFilter.addEventListener('change', () => {
+                appState.kategorieFilter = categoryFilter.value || 'ALLE';
+                appState.seite = 0;
+                ladeProdukte();
             });
         }
 

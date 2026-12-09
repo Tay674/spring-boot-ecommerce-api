@@ -22,6 +22,7 @@ import org.springframework.data.domain.Pageable;
 
 import com.example.ecommerce.dto.ProduktRequest;
 import com.example.ecommerce.model.Produkt;
+import com.example.ecommerce.model.ProduktKategorie;
 import com.example.ecommerce.repository.ProduktRepository;
 import com.example.ecommerce.service.ProduktService;
 
@@ -81,5 +82,16 @@ class ProduktServiceTest {
 		assertEquals(0, produkt.getPreis().compareTo(new BigDecimal("100.00")));
 		assertNull(produkt.getAlterPreis());
 		assertNull(produkt.getSaleBis());
+	}
+
+	@Test
+	void neuesProdukt_speichertUndLiefertKategorie() {
+		when(produktRepository.save(any(Produkt.class))).thenAnswer(invocation -> invocation.getArgument(0));
+		ProduktRequest request = new ProduktRequest("Monitor", "4K Monitor", new BigDecimal("299.00"), 4,
+				"/images/monitor.png", null, null, ProduktKategorie.MONITORE);
+
+		var response = produktService.neuesProdukt(request);
+
+		assertEquals(ProduktKategorie.MONITORE, response.kategorie());
 	}
 }

@@ -6,6 +6,7 @@ public record WarenkorbItemResponse(
         int produktId,
         String produktName,
         BigDecimal einzelpreis,
+        BigDecimal alterPreis,
         int menge,
         BigDecimal zwischensumme
 ) {}

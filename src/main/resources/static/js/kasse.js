@@ -128,27 +128,28 @@
         }
 
         const rowsHtml = items.map(item => {
+            const produktId = Number(item.produktId ?? item.id ?? item.produkt?.id);
             const bildUrl = item.bildUrl ? escapeHtml(item.bildUrl) : '/images/keyboard.png';
             const name = escapeHtml(item.produktName || item.name || 'Produkt');
             const einzelpreis = formatEuro(item.einzelpreis ?? item.preis);
             const zwischensumme = formatEuro(item.zwischensumme ?? ((item.einzelpreis || item.preis || 0) * item.menge));
 
             return `
-                <div class="kasse-item-row" data-produkt-id="${escapeHtml(item.produktId)}">
+                <div class="kasse-item-row" data-produkt-id="${escapeHtml(produktId)}">
                     <img src="${bildUrl}" alt="${name}" class="kasse-item-img">
                     <div class="kasse-item-info">
                         <strong>${name}</strong>
                         <span class="muted">Einzelpreis: ${einzelpreis}</span>
                     </div>
                     <div class="kasse-item-qty">
-                        <button type="button" class="btn btn-outline btn-xs js-qty-dec" data-id="${escapeHtml(item.produktId)}" data-menge="${item.menge}" aria-label="Menge verringern">-</button>
+                        <button type="button" class="btn btn-outline btn-xs js-qty-dec" data-id="${escapeHtml(produktId)}" data-menge="${item.menge}" aria-label="Menge verringern">-</button>
                         <span class="qty-value">${escapeHtml(item.menge)}</span>
-                        <button type="button" class="btn btn-outline btn-xs js-qty-inc" data-id="${escapeHtml(item.produktId)}" data-menge="${item.menge}" aria-label="Menge erhöhen">+</button>
+                        <button type="button" class="btn btn-outline btn-xs js-qty-inc" data-id="${escapeHtml(produktId)}" data-menge="${item.menge}" aria-label="Menge erhöhen">+</button>
                     </div>
                     <div class="kasse-item-subtotal">
                         <strong>${zwischensumme}</strong>
                     </div>
-                    <button type="button" class="btn btn-danger btn-xs js-item-del" data-id="${escapeHtml(item.produktId)}" aria-label="Artikel entfernen">&times;</button>
+                    <button type="button" class="btn btn-danger btn-xs js-item-del" data-id="${escapeHtml(produktId)}" aria-label="Artikel entfernen">&times;</button>
                 </div>
             `;
         }).join('');
@@ -159,11 +160,7 @@
             btn.addEventListener('click', () => {
                 const produktId = Number(btn.dataset.id);
                 const aktuelleMenge = Number(btn.dataset.menge);
-                if (aktuelleMenge <= 1) {
-                    entfernePosition(produktId);
-                } else {
-                    aendereMenge(produktId, aktuelleMenge - 1);
-                }
+                bearbeiteWarenkorbButton(btn, produktId, Math.max(0, aktuelleMenge - 1));
             });
         });
 
@@ -171,29 +168,38 @@
             btn.addEventListener('click', () => {
                 const produktId = Number(btn.dataset.id);
                 const aktuelleMenge = Number(btn.dataset.menge);
-                aendereMenge(produktId, aktuelleMenge + 1);
+                bearbeiteWarenkorbButton(btn, produktId, aktuelleMenge + 1);
             });
         });
 
         container.querySelectorAll('.js-item-del').forEach(btn => {
             btn.addEventListener('click', () => {
                 const produktId = Number(btn.dataset.id);
-                entfernePosition(produktId);
+                bearbeiteWarenkorbButton(btn, produktId, 0);
             });
         });
     }
-    async function aendereMenge(produktId, neueMenge) {
+
+    async function bearbeiteWarenkorbButton(button, produktId, neueMenge) {
+        const row = button.closest('.kasse-item-row');
+        const buttons = row ? Array.from(row.querySelectorAll('button')) : [button];
+        buttons.forEach(itemButton => { itemButton.disabled = true; });
+
         try {
-            const response = await fetch('/api/warenkorb/items', {
-                method: 'POST',
-                headers: getAuthHeaders(),
-                body: JSON.stringify({ produktId: produktId, menge: neueMenge })
-            });
+            const response = neueMenge > 0
+                ? await fetch('/api/warenkorb/items', {
+                    method: 'POST',
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({ produktId, menge: neueMenge })
+                })
+                : await fetch(`/api/warenkorb/items/${produktId}`, {
+                    method: 'DELETE',
+                    headers: getAuthHeaders()
+                });
 
             if (!response.ok) {
                 const errData = await response.json().catch(() => ({}));
-                zeigeMeldung(errData.message || 'Menge konnte nicht aktualisiert werden.', 'error');
-                return;
+                throw new Error(errData.message || 'Warenkorb konnte nicht aktualisiert werden.');
             }
 
             state.warenkorb = await response.json();
@@ -202,29 +208,11 @@
             berechneUndRenderSummen();
             updateAuthStatusUI();
         } catch (err) {
-            zeigeMeldung('Netzwerkfehler beim Aktualisieren des Warenkorbs.', 'error');
-        }
-    }
-
-    async function entfernePosition(produktId) {
-        try {
-            const response = await fetch(`/api/warenkorb/items/${produktId}`, {
-                method: 'DELETE',
-                headers: getAuthHeaders()
-            });
-
-            if (!response.ok) {
-                zeigeMeldung('Artikel konnte nicht entfernt werden.', 'error');
-                return;
+            zeigeMeldung(err.message || 'Netzwerkfehler beim Aktualisieren des Warenkorbs.', 'error');
+        } finally {
+            if (row && row.isConnected) {
+                buttons.forEach(itemButton => { itemButton.disabled = false; });
             }
-
-            state.warenkorb = await response.json();
-            syncMitGlobalemAppState();
-            renderWarenkorbTabelle();
-            berechneUndRenderSummen();
-            updateAuthStatusUI();
-        } catch (err) {
-            zeigeMeldung('Netzwerkfehler beim Entfernen des Artikels.', 'error');
         }
     }
 
@@ -250,6 +238,12 @@
 
         if (!GUELTIGE_GUTSCHEINE[code]) {
             feedback.textContent = 'Ungültiger Gutscheincode. Verfügbar: SAVE10 oder STUDENT20.';
+            feedback.className = 'coupon-feedback text-danger';
+            return;
+        }
+
+        if (!hatRegulaereArtikel()) {
+            feedback.textContent = 'Gutscheine können nicht auf bereits reduzierte SALE-Artikel angewendet werden.';
             feedback.className = 'coupon-feedback text-danger';
             return;
         }
@@ -293,10 +287,19 @@
 
         const zwischensumme = Number(state.warenkorb.gesamtpreis) || 0;
         let rabattBetrag = 0;
+        const regulaereZwischensummeInCent = berechneRegulaereZwischensummeInCent();
+        const feedback = document.getElementById('coupon-feedback');
 
-        if (state.aktiverGutschein && GUELTIGE_GUTSCHEINE[state.aktiverGutschein] && zwischensumme > 0) {
+        if (state.aktiverGutschein && !hatRegulaereArtikel()
+                && (state.warenkorb.items || []).length > 0) {
+            if (discountRow) discountRow.hidden = true;
+            if (feedback) {
+                feedback.textContent = 'Gutscheine können nicht auf bereits reduzierte SALE-Artikel angewendet werden.';
+                feedback.className = 'coupon-feedback text-danger';
+            }
+        } else if (state.aktiverGutschein && GUELTIGE_GUTSCHEINE[state.aktiverGutschein] && zwischensumme > 0) {
             const prozent = GUELTIGE_GUTSCHEINE[state.aktiverGutschein].prozent;
-            rabattBetrag = Math.round((zwischensumme * (prozent / 100)) * 100) / 100;
+            rabattBetrag = Math.round(regulaereZwischensummeInCent * prozent / 100) / 100;
 
             if (discountRow) discountRow.hidden = false;
             if (discountCodeEl) discountCodeEl.textContent = state.aktiverGutschein;
@@ -309,6 +312,23 @@
 
         if (subtotalEl) subtotalEl.textContent = formatEuro(zwischensumme);
         if (totalEl) totalEl.textContent = formatEuro(endsumme);
+    }
+
+    function istSaleArtikel(item) {
+        return item.alterPreis != null && Number(item.alterPreis) > Number(item.einzelpreis ?? item.preis);
+    }
+
+    function berechneRegulaereZwischensummeInCent() {
+        return (state.warenkorb.items || []).reduce((summeInCent, item) => {
+            if (istSaleArtikel(item)) return summeInCent;
+            const einzelpreis = Number(item.einzelpreis ?? item.preis) || 0;
+            const menge = Number(item.menge) || 0;
+            return summeInCent + Math.round(einzelpreis * 100) * menge;
+        }, 0);
+    }
+
+    function hatRegulaereArtikel() {
+        return (state.warenkorb.items || []).some(item => !istSaleArtikel(item));
     }
 
     async function handleCheckoutSubmit(event) {

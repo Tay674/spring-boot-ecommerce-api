@@ -17,5 +17,6 @@ public record BestellungResponse(
 		String strasse,
 		String plz,
 		String ort,
-		String zahlungsart
+		String zahlungsart,
+		String gutschein
 ) {}

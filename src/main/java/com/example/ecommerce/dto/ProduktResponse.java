@@ -3,6 +3,8 @@ package com.example.ecommerce.dto;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+import com.example.ecommerce.model.ProduktKategorie;
+
 public record ProduktResponse(
 		int id,
 		String name,
@@ -11,6 +13,7 @@ public record ProduktResponse(
 		int lagerbestand,
 		String bildUrl,
 		BigDecimal alterPreis,
-		LocalDateTime saleBis) {
+		LocalDateTime saleBis,
+		ProduktKategorie kategorie) {
 
 }
