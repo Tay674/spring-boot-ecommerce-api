@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-labelledby="title">
+  <title id="title">27-Zoll-IPS-QHD-Monitor</title>
+  <rect width="320" height="220" rx="18" fill="#eff6ff"/>
+  <rect x="38" y="28" width="244" height="142" rx="12" fill="#1e293b"/>
+  <rect x="50" y="40" width="220" height="118" rx="5" fill="#bfdbfe"/>
+  <path d="M60 142 122 86l36 31 37-45 65 70z" fill="#60a5fa"/>
+  <path d="M145 170v24m-42 0h84" fill="none" stroke="#334155" stroke-width="10" stroke-linecap="round"/>
+</svg>

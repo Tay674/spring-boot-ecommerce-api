@@ -14,6 +14,48 @@
         MONITORE: 'Monitore',
         SONSTIGES: 'Sonstiges'
     };
+    const PRODUKT_PRESETS = {
+        '4001001001001': {
+            name: 'Mechanische Gaming-Tastatur RGB',
+            beschreibung: 'Mechanische Gaming-Tastatur mit anpassbarer RGB-Beleuchtung und präzisen Tasten.',
+            kategorie: 'EINGABEGERAETE',
+            preis: '79.99',
+            lagerbestand: '12',
+            bildUrl: '/images/keyboard.png'
+        },
+        '4001001001002': {
+            name: 'Ergonomische Wireless Maus',
+            beschreibung: 'Kabellose, ergonomisch geformte Maus für komfortables Arbeiten.',
+            kategorie: 'EINGABEGERAETE',
+            preis: '39.99',
+            lagerbestand: '20',
+            bildUrl: '/images/maus.png'
+        },
+        '4001001001003': {
+            name: '7-in-1 USB-C Hub',
+            beschreibung: 'Kompakter USB-C Hub mit sieben Anschlüssen für Laptop und Arbeitsplatz.',
+            kategorie: 'ZUBEHOER',
+            preis: '49.99',
+            lagerbestand: '15',
+            bildUrl: '/images/UsbHub.png'
+        },
+        '4001001001004': {
+            name: 'Studio USB-Kondensatormikrofon',
+            beschreibung: 'USB-Kondensatormikrofon für Sprachaufnahmen, Streaming und Videokonferenzen.',
+            kategorie: 'AUDIO',
+            preis: '89.99',
+            lagerbestand: '8',
+            bildUrl: '/images/microphone.svg'
+        },
+        '4001001001005': {
+            name: '27" IPS QHD Monitor',
+            beschreibung: '27-Zoll-Monitor mit IPS-Panel und QHD-Auflösung für Arbeit und Multimedia.',
+            kategorie: 'MONITORE',
+            preis: '249.99',
+            lagerbestand: '6',
+            bildUrl: '/images/monitor.svg'
+        }
+    };
 
     const DEFAULT_BUNDLES = [
         {
@@ -37,7 +79,10 @@
     const adminState = {
         produkte: [],
         bestellungen: [],
-        inhalte: []
+        inhalte: [],
+        bestellSuche: '',
+        bestellStatus: 'ALLE',
+        bestellSeite: 0
     };
 
     function formatEuro(wert) {
@@ -78,6 +123,15 @@
         const endSaleBtn = document.getElementById('admin-prod-end-sale');
         const refreshOrdersBtn = document.getElementById('btn-refresh-admin-orders');
         const simulateOrderBtn = document.getElementById('btn-simulate-order');
+        const scannerInput = document.getElementById('admin-scanner-input');
+        const scannerFetchBtn = document.getElementById('admin-scanner-fetch');
+        const scannerPreset = document.getElementById('admin-scanner-preset-select');
+        const imageFileInput = document.getElementById('admin-prod-bild-datei');
+        const imagePathInput = document.getElementById('admin-prod-bild');
+        const orderSearchInput = document.getElementById('admin-orders-search');
+        const orderStatusFilter = document.getElementById('admin-orders-status-filter');
+        const orderPrevBtn = document.getElementById('admin-orders-prev');
+        const orderNextBtn = document.getElementById('admin-orders-next');
 
         const contentForm = document.getElementById('admin-content-form');
         const contentCancelBtn = document.getElementById('admin-content-cancel');
@@ -88,10 +142,161 @@
         if (endSaleBtn) endSaleBtn.addEventListener('click', beendeSale);
         if (refreshOrdersBtn) refreshOrdersBtn.addEventListener('click', ladeAlleBestellungen);
         if (simulateOrderBtn) simulateOrderBtn.addEventListener('click', simuliereFakeBestellung);
+        if (scannerFetchBtn) scannerFetchBtn.addEventListener('click', function () {
+            fuelleScannerTreffer(scannerInput ? scannerInput.value : '');
+        });
+        if (scannerInput) scannerInput.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                fuelleScannerTreffer(scannerInput.value);
+            }
+        });
+        if (scannerPreset) scannerPreset.addEventListener('change', function () {
+            if (scannerPreset.value) fuelleScannerTreffer(scannerPreset.value);
+        });
+        if (imageFileInput) imageFileInput.addEventListener('change', ladeProduktbildHoch);
+        if (imagePathInput) imagePathInput.addEventListener('change', function () {
+            setzeProduktbildVorschau(imagePathInput.value);
+        });
+        if (orderSearchInput) orderSearchInput.addEventListener('input', function () {
+            adminState.bestellSuche = orderSearchInput.value.trim().toLocaleLowerCase('de-DE');
+            adminState.bestellSeite = 0;
+            renderAdminBestellungen();
+        });
+        if (orderStatusFilter) orderStatusFilter.addEventListener('change', function () {
+            adminState.bestellStatus = orderStatusFilter.value;
+            adminState.bestellSeite = 0;
+            renderAdminBestellungen();
+        });
+        if (orderPrevBtn) orderPrevBtn.addEventListener('click', function () {
+            if (adminState.bestellSeite > 0) {
+                adminState.bestellSeite--;
+                renderAdminBestellungen();
+            }
+        });
+        if (orderNextBtn) orderNextBtn.addEventListener('click', function () {
+            adminState.bestellSeite++;
+            renderAdminBestellungen();
+        });
 
         if (contentForm) contentForm.addEventListener('submit', handleContentSubmit);
         if (contentCancelBtn) contentCancelBtn.addEventListener('click', resetContentForm);
         if (resetContentBtn) resetContentBtn.addEventListener('click', resetDefaultContents);
+        initAdminTabs();
+    }
+
+    function initAdminTabs() {
+        const tabs = Array.from(document.querySelectorAll('.admin-tab'));
+        tabs.forEach(function (tab, index) {
+            tab.addEventListener('click', function () {
+                aktiviereAdminTab(tab);
+            });
+            tab.addEventListener('keydown', function (event) {
+                if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+                event.preventDefault();
+                const richtung = event.key === 'ArrowRight' ? 1 : -1;
+                const naechsterIndex = (index + richtung + tabs.length) % tabs.length;
+                tabs[naechsterIndex].focus();
+                aktiviereAdminTab(tabs[naechsterIndex]);
+            });
+        });
+    }
+
+    function aktiviereAdminTab(aktiverTab) {
+        document.querySelectorAll('.admin-tab').forEach(function (tab) {
+            const istAktiv = tab === aktiverTab;
+            tab.classList.toggle('active', istAktiv);
+            tab.setAttribute('aria-selected', String(istAktiv));
+            tab.tabIndex = istAktiv ? 0 : -1;
+            const panel = document.getElementById(tab.getAttribute('aria-controls'));
+            if (panel) panel.hidden = !istAktiv;
+        });
+    }
+
+    function zeigeScannerMeldung(text, typ) {
+        const feedback = document.getElementById('admin-scanner-feedback');
+        if (!feedback) return;
+        feedback.textContent = text;
+        feedback.className = 'admin-scanner-feedback ' + (typ || '');
+    }
+
+    function fuelleScannerTreffer(ean) {
+        const code = String(ean || '').trim();
+        const preset = PRODUKT_PRESETS[code];
+        if (!preset) {
+            zeigeScannerMeldung('Kein Produkt zu diesem Code gefunden. Prüfe den Code oder wähle ein Hardware-Preset.', 'error');
+            return;
+        }
+
+        resetProductForm();
+        document.getElementById('admin-prod-name').value = preset.name;
+        document.getElementById('admin-prod-beschreibung').value = preset.beschreibung;
+        document.getElementById('admin-prod-kategorie').value = preset.kategorie;
+        document.getElementById('admin-prod-preis').value = preset.preis;
+        document.getElementById('admin-prod-bestand').value = preset.lagerbestand;
+        document.getElementById('admin-prod-bild').value = preset.bildUrl;
+        setzeProduktbildVorschau(preset.bildUrl);
+
+        const scannerInput = document.getElementById('admin-scanner-input');
+        const scannerPreset = document.getElementById('admin-scanner-preset-select');
+        if (scannerInput) scannerInput.value = code;
+        if (scannerPreset) scannerPreset.value = code;
+        zeigeScannerMeldung('Produktdaten für „' + preset.name + '“ wurden ins Formular übernommen.', 'success');
+        document.getElementById('admin-prod-name').focus();
+    }
+
+    async function ladeProduktbildHoch(event) {
+        const datei = event.target.files && event.target.files[0];
+        if (!datei) return;
+        const erlaubteTypen = ['image/png', 'image/jpeg', 'image/webp'];
+        if (!erlaubteTypen.includes(datei.type) || datei.size > 5 * 1024 * 1024) {
+            zeigeMeldung('Bitte eine PNG-, JPEG- oder WebP-Datei bis höchstens 5 MB auswählen.', 'error');
+            event.target.value = '';
+            return;
+        }
+
+        const daten = new FormData();
+        daten.append('file', datei);
+        const token = localStorage.getItem('jwt_token');
+        const header = token ? { Authorization: 'Bearer ' + token } : {};
+        event.target.disabled = true;
+        try {
+            const response = await fetch('/api/produkte/bild-upload', {
+                method: 'POST',
+                headers: header,
+                body: daten
+            });
+            const ergebnis = await response.json().catch(function () { return {}; });
+            if (!response.ok) {
+                throw new Error(ergebnis.detail || ergebnis.message || 'Produktbild konnte nicht hochgeladen werden.');
+            }
+            if (typeof ergebnis.bildUrl !== 'string'
+                    || !/^\/uploads\/images\/[0-9a-f-]+\.(png|jpg|webp)$/i.test(ergebnis.bildUrl)) {
+                throw new Error('Der Server hat keine gültige Bildadresse zurückgegeben.');
+            }
+            document.getElementById('admin-prod-bild').value = ergebnis.bildUrl;
+            setzeProduktbildVorschau(ergebnis.bildUrl);
+            zeigeMeldung('Produktbild wurde sicher hochgeladen.', 'success');
+        } catch (err) {
+            zeigeMeldung(err.message, 'error');
+        } finally {
+            event.target.disabled = false;
+        }
+    }
+
+    function setzeProduktbildVorschau(bildUrl) {
+        const vorschau = document.getElementById('admin-prod-bild-preview');
+        if (!vorschau) return;
+        const sichereLokaleUrl = typeof bildUrl === 'string'
+            && (/^\/images\/[a-z0-9_-][a-z0-9._-]*$/i.test(bildUrl)
+                || /^\/uploads\/images\/[a-z0-9-]+\.(png|jpg|webp)$/i.test(bildUrl));
+        if (!sichereLokaleUrl) {
+            vorschau.removeAttribute('src');
+            vorschau.hidden = true;
+            return;
+        }
+        vorschau.src = bildUrl;
+        vorschau.hidden = false;
     }
 
     async function render() {
@@ -188,6 +393,7 @@
         document.getElementById('admin-prod-alter-preis').value = produkt.alterPreis ?? '';
         document.getElementById('admin-prod-bestand').value = produkt.lagerbestand ?? 0;
         document.getElementById('admin-prod-bild').value = produkt.bildUrl || '';
+        setzeProduktbildVorschau(produkt.bildUrl || '');
         document.getElementById('admin-prod-sale-bis').value = produkt.saleBis ? produkt.saleBis.slice(0, 16) : '';
 
         const titleEl = document.getElementById('admin-form-title');
@@ -210,6 +416,7 @@
         if (form) form.reset();
         const idInput = document.getElementById('admin-prod-id');
         if (idInput) idInput.value = '';
+        setzeProduktbildVorschau('');
 
         const titleEl = document.getElementById('admin-form-title');
         const submitBtn = document.getElementById('admin-prod-submit');
@@ -475,15 +682,51 @@
         if (!container) return;
         container.innerHTML = '';
 
-        if (adminState.bestellungen.length === 0) {
-            container.appendChild(createEl('p', 'muted', 'Keine Kundenbestellungen vorhanden. Nutze oben „+ Fake-Bestellung simulieren“ für ein Demo-Szenario.'));
+        const suche = adminState.bestellSuche;
+        const gefilterteBestellungen = adminState.bestellungen.filter(function (bestellung) {
+            const status = String(bestellung.status || 'NEU').toUpperCase();
+            if (adminState.bestellStatus !== 'ALLE' && status !== adminState.bestellStatus) return false;
+            if (!suche) return true;
+            const positionen = bestellung.positionen || bestellung.items || [];
+            const suchtext = [
+                bestellung.id,
+                bestellung.kundeId,
+                status,
+                bestellung.zahlungsart,
+                bestellung.gutschein,
+                ...positionen.map(function (position) {
+                    return position.produktName || position.name || '';
+                })
+            ].join(' ').toLocaleLowerCase('de-DE');
+            return suchtext.includes(suche);
+        });
+        const seitenGroesse = 10;
+        const seitenAnzahl = Math.max(1, Math.ceil(gefilterteBestellungen.length / seitenGroesse));
+        adminState.bestellSeite = Math.min(adminState.bestellSeite, seitenAnzahl - 1);
+
+        const countLabel = document.getElementById('admin-orders-count');
+        const pageLabel = document.getElementById('admin-orders-page');
+        const prevBtn = document.getElementById('admin-orders-prev');
+        const nextBtn = document.getElementById('admin-orders-next');
+        if (countLabel) countLabel.textContent = gefilterteBestellungen.length + ' Bestellungen';
+        if (pageLabel) pageLabel.textContent = 'Seite ' + (adminState.bestellSeite + 1) + ' von ' + seitenAnzahl;
+        if (prevBtn) prevBtn.disabled = adminState.bestellSeite === 0;
+        if (nextBtn) nextBtn.disabled = adminState.bestellSeite >= seitenAnzahl - 1;
+
+        if (gefilterteBestellungen.length === 0) {
+            const meldung = adminState.bestellungen.length === 0
+                ? 'Keine Kundenbestellungen vorhanden. Nutze „+ Fake-Bestellung simulieren“ für ein Demo-Szenario.'
+                : 'Keine Bestellungen entsprechen den gewählten Filtern.';
+            container.appendChild(createEl('p', 'muted', meldung));
             return;
         }
 
         const statusOptionen = ['NEU', 'BEZAHLT', 'VERSENDET', 'STORNIERT'];
         const notizen = getAdminNotizen();
+        const start = adminState.bestellSeite * seitenGroesse;
+        const bestellungenAufSeite = gefilterteBestellungen.slice(start, start + seitenGroesse);
 
-        adminState.bestellungen.forEach(function (b) {
+        bestellungenAufSeite.forEach(function (b) {
             const aktuellerStatus = String(b.status || 'NEU').toUpperCase();
             const datum = b.bestelltAm ? new Date(b.bestelltAm).toLocaleString('de-DE') : '-';
 

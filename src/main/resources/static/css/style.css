@@ -899,6 +899,116 @@ textarea:focus {
     align-items: start;
 }
 
+.admin-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.admin-tab {
+    border: 1px solid transparent;
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+    padding: 0.7rem 1rem;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.admin-tab:hover,
+.admin-tab.active {
+    background: var(--bg-card);
+    border-color: var(--border-color);
+    color: var(--primary);
+}
+
+.admin-tab-panel {
+    padding-top: 1.25rem;
+}
+
+.admin-scanner-card {
+    display: grid;
+    gap: 0.85rem;
+}
+
+.admin-scanner-card h3 {
+    margin: 0;
+}
+
+.admin-scanner-card p {
+    margin-bottom: 0;
+}
+
+.admin-scanner-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+.admin-scanner-controls input,
+.admin-scanner-controls select {
+    flex: 1 1 16rem;
+}
+
+.admin-scanner-feedback {
+    min-height: 1.5em;
+    font-weight: 600;
+}
+
+.admin-scanner-feedback.success {
+    color: var(--success);
+}
+
+.admin-scanner-feedback.error {
+    color: var(--danger);
+}
+
+.admin-product-preview {
+    display: block;
+    width: min(100%, 220px);
+    max-height: 160px;
+    margin-top: 0.4rem;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    object-fit: contain;
+    background: #f8fafc;
+}
+
+.admin-orders-panel {
+    min-height: 30rem;
+}
+
+.admin-order-filters {
+    display: grid;
+    grid-template-columns: minmax(12rem, 1fr) minmax(10rem, 15rem) auto;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 1.25rem 0;
+}
+
+.admin-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 1.25rem;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
 .admin-list,
 .admin-orders-list {
     display: flex;
@@ -1011,6 +1121,17 @@ textarea:focus {
 
     .form-row-2 {
         grid-template-columns: 1fr;
+    }
+
+    .admin-order-filters {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-tab {
+        flex: 1 1 100%;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        text-align: left;
     }
 }
 /* =========================================================

@@ -14,6 +14,7 @@
         warenkorb: { items: [], gesamtpreis: 0 },
         aktiverGutschein: null
     };
+    let isUpdatingCart = false;
 
     function formatEuro(wert) {
         const zahl = Number(wert) || 0;
@@ -48,7 +49,11 @@
         const btnApplyCoupon = document.getElementById('btn-apply-coupon');
         const btnRemoveCoupon = document.getElementById('btn-remove-coupon');
         const btnBackToShop = document.getElementById('btn-back-to-shop');
+        const cartContainer = document.getElementById('kasse-cart-container');
 
+        if (cartContainer) {
+            cartContainer.addEventListener('click', handleWarenkorbClick);
+        }
         if (checkoutForm) {
             checkoutForm.addEventListener('submit', handleCheckoutSubmit);
         }
@@ -79,21 +84,28 @@
         berechneUndRenderSummen();
     }
 
-    async function ladeWarenkorbVomServer() {
+    async function ladeWarenkorbVomServer(zeigeFehler = true) {
         if (!isLoggedIn()) {
             state.warenkorb = { items: [], gesamtpreis: 0 };
-            return;
+            syncMitGlobalemAppState();
+            return true;
         }
         try {
             const response = await fetch('/api/warenkorb', {
                 method: 'GET',
                 headers: getAuthHeaders()
             });
-            if (response.ok) {
-                state.warenkorb = await response.json();
+            if (!response.ok) {
+                throw new Error(await warenkorbFehlermeldung(response, 'Warenkorb konnte nicht geladen werden.'));
             }
+            state.warenkorb = await response.json();
+            syncMitGlobalemAppState();
+            return true;
         } catch (err) {
-            console.error('Fehler beim Laden des Warenkorbs in der Kasse:', err);
+            if (zeigeFehler) {
+                zeigeMeldung(err.message || 'Fehler beim Laden des Warenkorbs.', 'error');
+            }
+            return false;
         }
     }
 
@@ -124,6 +136,7 @@
                     <p class="muted">Wechsle zurück in den Shop-Katalog, um Produkte hinzuzufügen.</p>
                 </div>
             `;
+            setWarenkorbButtonsDisabled(isUpdatingCart || window.cartUpdateInProgress);
             return;
         }
 
@@ -155,65 +168,86 @@
         }).join('');
 
         container.innerHTML = `<div class="kasse-items-list">${rowsHtml}</div>`;
-
-        container.querySelectorAll('.js-qty-dec').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const produktId = Number(btn.dataset.id);
-                const aktuelleMenge = Number(btn.dataset.menge);
-                bearbeiteWarenkorbButton(btn, produktId, Math.max(0, aktuelleMenge - 1));
-            });
-        });
-
-        container.querySelectorAll('.js-qty-inc').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const produktId = Number(btn.dataset.id);
-                const aktuelleMenge = Number(btn.dataset.menge);
-                bearbeiteWarenkorbButton(btn, produktId, aktuelleMenge + 1);
-            });
-        });
-
-        container.querySelectorAll('.js-item-del').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const produktId = Number(btn.dataset.id);
-                bearbeiteWarenkorbButton(btn, produktId, 0);
-            });
-        });
+        setWarenkorbButtonsDisabled(isUpdatingCart || window.cartUpdateInProgress);
     }
 
-    async function bearbeiteWarenkorbButton(button, produktId, neueMenge) {
-        const row = button.closest('.kasse-item-row');
-        const buttons = row ? Array.from(row.querySelectorAll('button')) : [button];
-        buttons.forEach(itemButton => { itemButton.disabled = true; });
+    function handleWarenkorbClick(event) {
+        const button = event.target.closest('button');
+        const container = event.currentTarget;
+        if (!button || !container.contains(button) || isUpdatingCart || window.cartUpdateInProgress) return;
+
+        const produktId = Number(button.dataset.id);
+        if (!Number.isInteger(produktId)) return;
+        const aktuelleMenge = Number(button.dataset.menge);
+
+        if (button.classList.contains('js-qty-dec')) {
+            aktualisiereWarenkorbPosition(produktId, Math.max(0, aktuelleMenge - 1));
+        } else if (button.classList.contains('js-qty-inc')) {
+            aktualisiereWarenkorbPosition(produktId, aktuelleMenge + 1);
+        } else if (button.classList.contains('js-item-del')) {
+            aktualisiereWarenkorbPosition(produktId, 0, 'DELETE');
+        }
+    }
+
+    async function aktualisiereWarenkorbPosition(produktId, neueMenge, methode = 'POST') {
+        if (isUpdatingCart || window.cartUpdateInProgress) return;
+        isUpdatingCart = true;
+        window.cartUpdateInProgress = true;
+        setWarenkorbButtonsDisabled(true);
 
         try {
-            const response = neueMenge > 0
-                ? await fetch('/api/warenkorb/items', {
-                    method: 'POST',
+            const response = await fetch(
+                methode === 'DELETE' ? `/api/warenkorb/items/${produktId}` : '/api/warenkorb/items',
+                {
+                    method: methode,
                     headers: getAuthHeaders(),
-                    body: JSON.stringify({ produktId, menge: neueMenge })
-                })
-                : await fetch(`/api/warenkorb/items/${produktId}`, {
-                    method: 'DELETE',
-                    headers: getAuthHeaders()
-                });
+                    ...(methode === 'POST' ? { body: JSON.stringify({ produktId, menge: neueMenge }) } : {})
+                }
+            );
 
             if (!response.ok) {
-                const errData = await response.json().catch(() => ({}));
-                throw new Error(errData.message || 'Warenkorb konnte nicht aktualisiert werden.');
+                throw new Error(await warenkorbFehlermeldung(response, 'Warenkorb konnte nicht aktualisiert werden.'));
             }
 
             state.warenkorb = await response.json();
             syncMitGlobalemAppState();
+        } catch (err) {
+            zeigeMeldung(err.message || 'Netzwerkfehler beim Aktualisieren des Warenkorbs.', 'error');
+            await ladeWarenkorbVomServer(false);
+        } finally {
+            isUpdatingCart = false;
+            window.cartUpdateInProgress = false;
             renderWarenkorbTabelle();
             berechneUndRenderSummen();
             updateAuthStatusUI();
-        } catch (err) {
-            zeigeMeldung(err.message || 'Netzwerkfehler beim Aktualisieren des Warenkorbs.', 'error');
-        } finally {
-            if (row && row.isConnected) {
-                buttons.forEach(itemButton => { itemButton.disabled = false; });
-            }
+            setWarenkorbButtonsDisabled(false);
         }
+    }
+
+    async function warenkorbFehlermeldung(response, fallback) {
+        if (response.status === 401 || response.status === 403) {
+            return 'Deine Sitzung ist abgelaufen oder nicht mehr gültig. Bitte melde dich erneut an.';
+        }
+        const daten = await response.json().catch(() => ({}));
+        const fehler = daten.message || daten.detail || daten.fehler;
+        if (typeof fehler === 'string') return fehler;
+        if (fehler && typeof fehler === 'object') return Object.values(fehler).join(' ');
+        return fallback;
+    }
+
+    function setWarenkorbButtonsDisabled(deaktiviert) {
+        const container = document.getElementById('kasse-cart-container');
+        if (container) {
+            const sperreAktiv = deaktiviert || isUpdatingCart || window.cartUpdateInProgress;
+            container.querySelectorAll('button').forEach(button => { button.disabled = sperreAktiv; });
+        }
+    }
+
+    function updateWarenkorb(neuerWarenkorb) {
+        state.warenkorb = neuerWarenkorb || { items: [], gesamtpreis: 0 };
+        renderWarenkorbTabelle();
+        berechneUndRenderSummen();
+        updateAuthStatusUI();
     }
 
     function handleApplyCoupon() {
@@ -403,6 +437,7 @@
 
     window.KasseModule = {
         init,
-        render
+        render,
+        updateWarenkorb
     };
 })();

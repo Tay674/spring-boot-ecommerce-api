@@ -242,156 +242,220 @@
             <div id="orders-list" class="orders-list"></div>
         </section>
 
-          <!-- ANSICHT 4: ADMIN-DASHBOARD -->
+        <!-- ANSICHT 4: ADMIN-DASHBOARD -->
         <section id="view-admin" class="app-view" hidden>
             <div class="view-header">
                 <div>
                     <h2>Admin-Dashboard</h2>
-                    <p class="subtitle">Produktverwaltung, Seiteninhalte &amp; manuelle Bestellabwicklung</p>
+                    <p class="subtitle">Produkte, Kundenbestellungen und Seiteninhalte verwalten</p>
                 </div>
             </div>
 
-            <!-- BEREICH A: PRODUKTKATALOG (CRUD) -->
-            <div class="admin-grid">
-                <div class="card">
-                    <h3 id="admin-form-title">Neues Produkt anlegen</h3>
-                    <form id="admin-product-form" class="form-stack">
-                        <input type="hidden" id="admin-prod-id">
-
-                        <div class="form-group">
-                            <label for="admin-prod-name">Produktname *</label>
-                            <input type="text" id="admin-prod-name" required maxlength="100">
-                        </div>
-
-                        <div class="form-group">
-                            <label for="admin-prod-beschreibung">Beschreibung *</label>
-                            <textarea id="admin-prod-beschreibung" rows="3" required maxlength="500"></textarea>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="admin-prod-kategorie">Kategorie *</label>
-                            <select id="admin-prod-kategorie" required>
-                                <option value="EINGABEGERAETE">Eingabegeräte</option>
-                                <option value="ZUBEHOER">Zubehör</option>
-                                <option value="AUDIO">Audio</option>
-                                <option value="MONITORE">Monitore</option>
-                                <option value="SONSTIGES">Sonstiges</option>
-                            </select>
-                        </div>
-
-                        <div class="form-row-2">
-                            <div class="form-group">
-                                <label for="admin-prod-preis">Aktueller Preis (€) *</label>
-                                <input type="number" id="admin-prod-preis" step="0.01" min="0.01" required>
-                            </div>
-                            <div class="form-group">
-                                <label for="admin-prod-alter-preis">Streichpreis / Alter Preis (€)</label>
-                                <input type="number" id="admin-prod-alter-preis" step="0.01" min="0.01">
-                            </div>
-                        </div>
-
-                        <div class="form-row-2">
-                            <div class="form-group">
-                                <label for="admin-prod-bestand">Lagerbestand *</label>
-                                <input type="number" id="admin-prod-bestand" min="0" step="1" required>
-                            </div>
-                            <div class="form-group">
-                                <label for="admin-prod-bild">Bild-Pfad</label>
-                                <input type="text" id="admin-prod-bild" placeholder="/images/keyboard.png">
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="admin-prod-sale-bis">SALE gültig bis (optional)</label>
-                            <input type="datetime-local" id="admin-prod-sale-bis">
-                        </div>
-
-                        <div class="btn-row">
-                            <button type="submit" class="btn btn-primary" id="admin-prod-submit">Speichern</button>
-                            <button type="button" class="btn btn-outline" id="admin-prod-end-sale" hidden>SALE beenden (alten Preis wiederherstellen)</button>
-                            <button type="button" class="btn btn-outline" id="admin-prod-cancel" hidden>Abbrechen</button>
-                        </div>
-                    </form>
-                </div>
-
-                <div class="card">
-                    <h3>Bestehende Produkte</h3>
-                    <div id="admin-products-list" class="admin-list"></div>
-                </div>
+            <div class="admin-tabs" role="tablist" aria-label="Admin-Bereiche">
+                <button type="button" id="admin-tab-produkte" class="admin-tab active" role="tab"
+                        aria-selected="true" aria-controls="admin-panel-produkte">Produkte &amp; Scanner</button>
+                <button type="button" id="admin-tab-bestellungen" class="admin-tab" role="tab"
+                        aria-selected="false" aria-controls="admin-panel-bestellungen" tabindex="-1">Kundenbestellungen</button>
+                <button type="button" id="admin-tab-inhalte" class="admin-tab" role="tab"
+                        aria-selected="false" aria-controls="admin-panel-inhalte" tabindex="-1">Seiteninhalte</button>
             </div>
 
-            <!-- BEREICH B: SEITENINHALTE & SHOWCASE-PAKETE PFLEGEN -->
-            <div class="admin-grid mt-lg">
-                <div class="card">
-                    <h3 id="admin-content-form-title">Seiteninhalt / Showcase-Paket hinzufügen</h3>
-                    <p class="muted"><small>Pflege hier die Hardware-Pakete und Info-Blöcke auf der Shop-Startseite.</small></p>
-                    <form id="admin-content-form" class="form-stack">
-                        <input type="hidden" id="admin-content-id">
+            <section id="admin-panel-produkte" class="admin-tab-panel" role="tabpanel"
+                     aria-labelledby="admin-tab-produkte">
+                <div class="card admin-scanner-card">
+                    <div>
+                        <h3>Produkt-Scanner &amp; Schnell-Ausfüllhilfe</h3>
+                        <p class="muted">EAN eingeben oder mit einem USB-Handscanner scannen. Die bekannten Demo-Codes füllen das Formular aus.</p>
+                    </div>
+                    <div class="admin-scanner-controls">
+                        <label class="sr-only" for="admin-scanner-input">EAN- oder Artikelcode</label>
+                        <input type="text" id="admin-scanner-input" inputmode="numeric"
+                               autocomplete="off" placeholder="EAN-/Artikelcode scannen">
+                        <button type="button" class="btn btn-primary" id="admin-scanner-fetch">Daten abrufen</button>
+                    </div>
+                    <div class="admin-scanner-controls">
+                        <label class="sr-only" for="admin-scanner-preset-select">Hardware-Preset auswählen</label>
+                        <select id="admin-scanner-preset-select" class="input-select">
+                            <option value="">Schnellauswahl bekannter Hardware-Presets</option>
+                            <option value="4001001001001">Mechanische Gaming-Tastatur RGB</option>
+                            <option value="4001001001002">Ergonomische Wireless Maus</option>
+                            <option value="4001001001003">7-in-1 USB-C Hub</option>
+                            <option value="4001001001004">Studio USB-Kondensatormikrofon</option>
+                            <option value="4001001001005">27&quot; IPS QHD Monitor</option>
+                        </select>
+                    </div>
+                    <p id="admin-scanner-feedback" class="admin-scanner-feedback" role="status" aria-live="polite"></p>
+                </div>
 
-                        <div class="form-group">
-                            <label for="admin-content-titel">Überschrift / Paketname *</label>
-                            <input type="text" id="admin-content-titel" required maxlength="100" placeholder="z. B. Developer Desk Bundle">
-                        </div>
+                <div class="admin-grid mt-lg">
+                    <div class="card">
+                        <h3 id="admin-form-title">Neues Produkt anlegen</h3>
+                        <form id="admin-product-form" class="form-stack">
+                            <input type="hidden" id="admin-prod-id">
 
-                        <div class="form-group">
-                            <label for="admin-content-untertitel">Kurzbeschreibung / Inhalt *</label>
-                            <input type="text" id="admin-content-untertitel" required maxlength="160" placeholder="z. B. Tastatur + USB-C Hub">
-                        </div>
-
-                        <div class="form-group">
-                            <label for="admin-content-vorteil">Zusatztext / Vorteil *</label>
-                            <input type="text" id="admin-content-vorteil" required maxlength="160" placeholder="z. B. Sofort lieferbar ab Lager">
-                        </div>
-
-                        <div class="form-row-2">
                             <div class="form-group">
-                                <label for="admin-content-badge">Badge / Gutschein-Hinweis</label>
-                                <input type="text" id="admin-content-badge" maxlength="60" placeholder="z. B. 10 % mit SAVE10">
+                                <label for="admin-prod-name">Produktname *</label>
+                                <input type="text" id="admin-prod-name" required maxlength="100">
                             </div>
+
                             <div class="form-group">
-                                <label for="admin-content-bild">Bild-Pfad</label>
-                                <select id="admin-content-bild">
-                                    <option value="/images/keyboard.png">Tastatur (/images/keyboard.png)</option>
-                                    <option value="/images/maus.png">Maus (/images/maus.png)</option>
-                                    <option value="/images/UsbHub.png">USB-C Hub (/images/UsbHub.png)</option>
-                                    <option value="/images/magicMaus.png">Magic Maus (/images/magicMaus.png)</option>
+                                <label for="admin-prod-beschreibung">Beschreibung *</label>
+                                <textarea id="admin-prod-beschreibung" rows="3" required maxlength="500"></textarea>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="admin-prod-kategorie">Kategorie *</label>
+                                <select id="admin-prod-kategorie" required>
+                                    <option value="EINGABEGERAETE">Eingabegeräte</option>
+                                    <option value="ZUBEHOER">Zubehör</option>
+                                    <option value="AUDIO">Audio</option>
+                                    <option value="MONITORE">Monitore</option>
+                                    <option value="SONSTIGES">Sonstiges</option>
                                 </select>
                             </div>
-                        </div>
 
+                            <div class="form-row-2">
+                                <div class="form-group">
+                                    <label for="admin-prod-preis">Aktueller Preis (€) *</label>
+                                    <input type="number" id="admin-prod-preis" step="0.01" min="0.01" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="admin-prod-alter-preis">Streichpreis / Alter Preis (€)</label>
+                                    <input type="number" id="admin-prod-alter-preis" step="0.01" min="0.01">
+                                </div>
+                            </div>
+
+                            <div class="form-row-2">
+                                <div class="form-group">
+                                    <label for="admin-prod-bestand">Lagerbestand *</label>
+                                    <input type="number" id="admin-prod-bestand" min="0" step="1" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="admin-prod-bild">Bild-Pfad (manuelle Eingabe)</label>
+                                    <input type="text" id="admin-prod-bild" placeholder="/images/keyboard.png">
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="admin-prod-bild-datei">Bilddatei vom PC (PNG, JPEG oder WebP; max. 5 MB)</label>
+                                <input type="file" id="admin-prod-bild-datei" accept="image/png,image/jpeg,image/webp">
+                                <img id="admin-prod-bild-preview" class="admin-product-preview"
+                                     alt="Vorschau des Produktbilds" hidden>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="admin-prod-sale-bis">SALE gültig bis (optional)</label>
+                                <input type="datetime-local" id="admin-prod-sale-bis">
+                            </div>
+
+                            <div class="btn-row">
+                                <button type="submit" class="btn btn-primary" id="admin-prod-submit">Speichern</button>
+                                <button type="button" class="btn btn-outline" id="admin-prod-end-sale" hidden>SALE beenden (alten Preis wiederherstellen)</button>
+                                <button type="button" class="btn btn-outline" id="admin-prod-cancel" hidden>Abbrechen</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <h3>Bestehende Produkte</h3>
+                        <div id="admin-products-list" class="admin-list"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="admin-panel-bestellungen" class="admin-tab-panel" role="tabpanel"
+                     aria-labelledby="admin-tab-bestellungen" hidden>
+                <div class="card admin-orders-panel">
+                    <div class="section-header-inline">
+                        <div>
+                            <h3>Kundenbestellungen</h3>
+                            <p class="muted"><small>Nur erforderliche Kunden-ID anzeigen. Statusänderungen buchen Bestände automatisch zurück.</small></p>
+                        </div>
                         <div class="btn-row">
-                            <button type="submit" class="btn btn-primary" id="admin-content-submit">Inhalt speichern</button>
-                            <button type="button" class="btn btn-outline" id="admin-content-cancel" hidden>Abbrechen</button>
-                            <button type="button" class="btn btn-outline btn-sm" id="btn-reset-default-content">Standard wiederherstellen</button>
+                            <button type="button" class="btn btn-primary btn-sm" id="btn-simulate-order">
+                                + Fake-Bestellung simulieren
+                            </button>
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-admin-orders">
+                                Aktualisieren
+                            </button>
                         </div>
-                    </form>
-                </div>
-
-                <div class="card">
-                    <h3>Aktive Seiteninhalte (Startseite)</h3>
-                    <div id="admin-contents-list" class="admin-list"></div>
-                </div>
-            </div>
-
-            <!-- BEREICH C: MANUELLE BESTELLBEARBEITUNG & DEMO-SZENARIEN -->
-            <div class="card mt-lg">
-                <div class="section-header-inline">
-                    <div>
-                        <h3>Bestellübersicht &amp; Manuelle Bearbeitung</h3>
-                        <p class="muted"><small>DSGVO-Datensparsamkeit (Kunde-ID). Statusänderungen (z. B. STORNIERT) buchen Bestände automatisch zurück.</small></p>
                     </div>
-                    <div class="btn-row">
-                        <button type="button" class="btn btn-primary btn-sm" id="btn-simulate-order">
-                            + Fake-Bestellung simulieren
-                        </button>
-                        <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-admin-orders">
-                            Aktualisieren
-                        </button>
+                    <div class="admin-order-filters">
+                        <label class="sr-only" for="admin-orders-search">Bestellungen suchen</label>
+                        <input type="search" id="admin-orders-search" placeholder="Bestellnummer, Kunde-ID, Produkt suchen">
+                        <label class="sr-only" for="admin-orders-status-filter">Status filtern</label>
+                        <select id="admin-orders-status-filter" class="input-select">
+                            <option value="ALLE">Alle Status</option>
+                            <option value="NEU">NEU</option>
+                            <option value="BEZAHLT">BEZAHLT</option>
+                            <option value="VERSENDET">VERSENDET</option>
+                            <option value="STORNIERT">STORNIERT</option>
+                        </select>
+                        <span id="admin-orders-count" class="muted" aria-live="polite"></span>
+                    </div>
+                    <div id="admin-orders-list" class="admin-orders-list"></div>
+                    <div class="admin-pagination" aria-label="Bestellseiten">
+                        <button type="button" class="btn btn-outline btn-sm" id="admin-orders-prev">Zurück</button>
+                        <span id="admin-orders-page" class="muted"></span>
+                        <button type="button" class="btn btn-outline btn-sm" id="admin-orders-next">Weiter</button>
                     </div>
                 </div>
+            </section>
 
-                <div id="admin-orders-list" class="admin-orders-list"></div>
-            </div>
+            <section id="admin-panel-inhalte" class="admin-tab-panel" role="tabpanel"
+                     aria-labelledby="admin-tab-inhalte" hidden>
+                <div class="admin-grid">
+                    <div class="card">
+                        <h3 id="admin-content-form-title">Seiteninhalt / Showcase-Paket hinzufügen</h3>
+                        <p class="muted"><small>Pflege hier die Hardware-Pakete und Info-Blöcke auf der Shop-Startseite.</small></p>
+                        <form id="admin-content-form" class="form-stack">
+                            <input type="hidden" id="admin-content-id">
+
+                            <div class="form-group">
+                                <label for="admin-content-titel">Überschrift / Paketname *</label>
+                                <input type="text" id="admin-content-titel" required maxlength="100" placeholder="z. B. Developer Desk Bundle">
+                            </div>
+
+                            <div class="form-group">
+                                <label for="admin-content-untertitel">Kurzbeschreibung / Inhalt *</label>
+                                <input type="text" id="admin-content-untertitel" required maxlength="160" placeholder="z. B. Tastatur + USB-C Hub">
+                            </div>
+
+                            <div class="form-group">
+                                <label for="admin-content-vorteil">Zusatztext / Vorteil *</label>
+                                <input type="text" id="admin-content-vorteil" required maxlength="160" placeholder="z. B. Sofort lieferbar ab Lager">
+                            </div>
+
+                            <div class="form-row-2">
+                                <div class="form-group">
+                                    <label for="admin-content-badge">Badge / Gutschein-Hinweis</label>
+                                    <input type="text" id="admin-content-badge" maxlength="60" placeholder="z. B. 10 % mit SAVE10">
+                                </div>
+                                <div class="form-group">
+                                    <label for="admin-content-bild">Bild-Pfad</label>
+                                    <select id="admin-content-bild">
+                                        <option value="/images/keyboard.png">Tastatur (/images/keyboard.png)</option>
+                                        <option value="/images/maus.png">Maus (/images/maus.png)</option>
+                                        <option value="/images/UsbHub.png">USB-C Hub (/images/UsbHub.png)</option>
+                                        <option value="/images/magicMaus.png">Magic Maus (/images/magicMaus.png)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="btn-row">
+                                <button type="submit" class="btn btn-primary" id="admin-content-submit">Inhalt speichern</button>
+                                <button type="button" class="btn btn-outline" id="admin-content-cancel" hidden>Abbrechen</button>
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-reset-default-content">Standard wiederherstellen</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <h3>Aktive Seiteninhalte (Startseite)</h3>
+                        <div id="admin-contents-list" class="admin-list"></div>
+                    </div>
+                </div>
+            </section>
         </section>
 
     </main>

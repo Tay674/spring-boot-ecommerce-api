@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-labelledby="title">
+  <title id="title">Studio-USB-Mikrofon</title>
+  <rect width="320" height="220" rx="18" fill="#eff6ff"/>
+  <rect x="128" y="34" width="64" height="104" rx="32" fill="#334155"/>
+  <path d="M108 104v12a52 52 0 0 0 104 0v-12" fill="none" stroke="#2563eb" stroke-width="10" stroke-linecap="round"/>
+  <path d="M160 168v22m-34 0h68" fill="none" stroke="#334155" stroke-width="10" stroke-linecap="round"/>
+  <path d="M144 56h32m-32 18h32m-32 18h32" stroke="#93c5fd" stroke-width="5" stroke-linecap="round"/>
+</svg>

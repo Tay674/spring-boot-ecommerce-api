@@ -27,6 +27,9 @@
         SONSTIGES: 'Sonstiges'
     };
 
+    let isUpdatingCart = false;
+    window.cartUpdateInProgress = false;
+
     function formatEuro(wert) {
         const zahl = Number(wert) || 0;
         return zahl.toLocaleString('de-DE', {
@@ -160,6 +163,9 @@
         appState.warenkorb = neuerWarenkorb || { items: [], gesamtpreis: 0 };
         renderMiniCart();
         updateNavCartBadge();
+        if (window.KasseModule && typeof window.KasseModule.updateWarenkorb === 'function') {
+            window.KasseModule.updateWarenkorb(appState.warenkorb);
+        }
     };
 
     function updateAuthUI() {
@@ -290,6 +296,9 @@
             if (appState.suchbegriff) {
                 params.set('suche', appState.suchbegriff);
             }
+            if (appState.kategorieFilter !== 'ALLE') {
+                params.set('kategorie', appState.kategorieFilter);
+            }
 
             const response = await fetch(`/api/produkte?${params.toString()}`);
             if (!response.ok) {
@@ -419,30 +428,32 @@
         if (nextBtn) nextBtn.disabled = appState.seite + 1 >= appState.gesamtSeiten;
     }
 
-    async function ladeWarenkorb() {
+    async function ladeWarenkorb(zeigeFehler = true) {
         const user = getUserInfo();
         if (!user.loggedIn) {
-            appState.warenkorb = { items: [], gesamtpreis: 0 };
-            renderMiniCart();
-            updateNavCartBadge();
-            return;
+            window.updateGlobalCartState({ items: [], gesamtpreis: 0 });
+            return true;
         }
 
         try {
             const response = await fetch('/api/warenkorb', {
                 headers: getAuthHeaders()
             });
-            if (response.ok) {
-                appState.warenkorb = await response.json();
-                renderMiniCart();
-                updateNavCartBadge();
+            if (!response.ok) {
+                throw new Error(await warenkorbFehlermeldung(response, 'Warenkorb konnte nicht geladen werden.'));
             }
+            window.updateGlobalCartState(await response.json());
+            return true;
         } catch (err) {
-            console.error('Fehler beim Laden des Warenkorbs:', err);
+            if (zeigeFehler) {
+                window.showGlobalAlert(err.message || 'Fehler beim Laden des Warenkorbs.', 'error');
+            }
+            return false;
         }
     }
 
     async function fuegeZuWarenkorbHinzu(produktId, deltaMenge) {
+        if (isUpdatingCart || window.cartUpdateInProgress) return;
         const user = getUserInfo();
         if (!user.loggedIn) {
             window.showGlobalAlert('Bitte melde dich an, um Artikel in den Warenkorb zu legen.', 'warning');
@@ -452,41 +463,74 @@
 
         const bestehend = (appState.warenkorb.items || []).find(i => Number(i.produktId) === produktId);
         const zielMenge = (bestehend ? Number(bestehend.menge) : 0) + deltaMenge;
-        await aktualisiereWarenkorbMenge(produktId, zielMenge, null, 'Warenkorb aktualisiert.');
+        await aktualisiereWarenkorbMenge(produktId, zielMenge);
     }
 
-    async function aktualisiereWarenkorbMenge(produktId, neueMenge, ausloeser, erfolgsmeldung) {
-        const row = ausloeser ? ausloeser.closest('.mini-cart-item') : null;
-        const buttons = row ? Array.from(row.querySelectorAll('button')) : [];
-        buttons.forEach(button => { button.disabled = true; });
+    async function aktualisiereWarenkorbMenge(produktId, neueMenge, methode = 'POST') {
+        if (isUpdatingCart || window.cartUpdateInProgress) return;
+        isUpdatingCart = true;
+        window.cartUpdateInProgress = true;
+        setMiniCartButtonsDisabled(true);
 
         try {
-            const response = neueMenge > 0
-                ? await fetch('/api/warenkorb/items', {
-                    method: 'POST',
+            const response = await fetch(
+                methode === 'DELETE' ? '/api/warenkorb/items/' + produktId : '/api/warenkorb/items',
+                {
+                    method: methode,
                     headers: getAuthHeaders(),
-                    body: JSON.stringify({ produktId, menge: neueMenge })
-                })
-                : await fetch('/api/warenkorb/items/' + produktId, {
-                    method: 'DELETE',
-                    headers: getAuthHeaders()
-                });
+                    ...(methode === 'POST' ? { body: JSON.stringify({ produktId, menge: neueMenge }) } : {})
+                }
+            );
 
             if (!response.ok) {
-                const err = await response.json().catch(() => ({}));
-                throw new Error(err.message || 'Warenkorb konnte nicht aktualisiert werden.');
+                throw new Error(await warenkorbFehlermeldung(response, 'Warenkorb konnte nicht aktualisiert werden.'));
             }
 
-            appState.warenkorb = await response.json();
-            renderMiniCart();
-            updateNavCartBadge();
-            if (erfolgsmeldung) window.showGlobalAlert(erfolgsmeldung, 'success');
+            window.updateGlobalCartState(await response.json());
         } catch (err) {
             window.showGlobalAlert(err.message || 'Warenkorb konnte nicht aktualisiert werden.', 'error');
+            await ladeWarenkorb(false);
         } finally {
-            if (row && row.isConnected) {
-                buttons.forEach(button => { button.disabled = false; });
-            }
+            isUpdatingCart = false;
+            window.cartUpdateInProgress = false;
+            renderMiniCart();
+            setMiniCartButtonsDisabled(false);
+        }
+    }
+
+    async function warenkorbFehlermeldung(response, fallback) {
+        if (response.status === 401 || response.status === 403) {
+            return 'Deine Sitzung ist abgelaufen oder nicht mehr gültig. Bitte melde dich erneut an.';
+        }
+        const daten = await response.json().catch(() => ({}));
+        const fehler = daten.message || daten.detail || daten.fehler;
+        if (typeof fehler === 'string') return fehler;
+        if (fehler && typeof fehler === 'object') return Object.values(fehler).join(' ');
+        return fallback;
+    }
+
+    function setMiniCartButtonsDisabled(deaktiviert) {
+        const container = document.getElementById('mini-cart-items');
+        if (container) {
+            const sperreAktiv = deaktiviert || isUpdatingCart || window.cartUpdateInProgress;
+            container.querySelectorAll('button').forEach(button => { button.disabled = sperreAktiv; });
+        }
+    }
+
+    function handleMiniCartClick(event) {
+        const button = event.target.closest('button');
+        if (!button || !event.currentTarget.contains(button) || isUpdatingCart || window.cartUpdateInProgress) return;
+
+        const produktId = Number(button.dataset.id);
+        if (!Number.isInteger(produktId)) return;
+        const menge = Number(button.dataset.menge);
+
+        if (button.classList.contains('js-mini-cart-dec')) {
+            aktualisiereWarenkorbMenge(produktId, Math.max(0, menge - 1));
+        } else if (button.classList.contains('js-mini-cart-inc')) {
+            aktualisiereWarenkorbMenge(produktId, menge + 1);
+        } else if (button.classList.contains('js-mini-cart-del')) {
+            aktualisiereWarenkorbMenge(produktId, 0, 'DELETE');
         }
     }
 
@@ -508,6 +552,7 @@
 
         if (items.length === 0) {
             listEl.innerHTML = `<p class="muted">Dein Warenkorb ist leer.</p>`;
+            setMiniCartButtonsDisabled(isUpdatingCart || window.cartUpdateInProgress);
             return;
         }
 
@@ -531,32 +576,7 @@
                 </div>
             `;
         }).join('');
-
-        listEl.querySelectorAll('.js-mini-cart-dec').forEach(button => {
-            button.addEventListener('click', () => {
-                aktualisiereWarenkorbMenge(
-                    Number(button.dataset.id),
-                    Math.max(0, Number(button.dataset.menge) - 1),
-                    button
-                );
-            });
-        });
-
-        listEl.querySelectorAll('.js-mini-cart-inc').forEach(button => {
-            button.addEventListener('click', () => {
-                aktualisiereWarenkorbMenge(
-                    Number(button.dataset.id),
-                    Number(button.dataset.menge) + 1,
-                    button
-                );
-            });
-        });
-
-        listEl.querySelectorAll('.js-mini-cart-del').forEach(button => {
-            button.addEventListener('click', () => {
-                aktualisiereWarenkorbMenge(Number(button.dataset.id), 0, button);
-            });
-        });
+        setMiniCartButtonsDisabled(isUpdatingCart || window.cartUpdateInProgress);
     }
     // =========================================================
     // ANSICHT 3: MEINE BESTELLUNGEN
@@ -701,6 +721,7 @@
         const searchInput = document.getElementById('search-input');
         const categoryFilter = document.getElementById('category-filter');
         const sortSelect = document.getElementById('sort-select');
+        const miniCartItems = document.getElementById('mini-cart-items');
         const btnPrev = document.getElementById('btn-prev-page');
         const btnNext = document.getElementById('btn-next-page');
 
@@ -729,6 +750,9 @@
                 appState.seite = 0;
                 ladeProdukte();
             });
+        }
+        if (miniCartItems) {
+            miniCartItems.addEventListener('click', handleMiniCartClick);
         }
 
         document.querySelectorAll('#filter-chips .chip').forEach(chip => {

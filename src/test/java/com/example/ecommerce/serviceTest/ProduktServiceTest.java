@@ -3,6 +3,7 @@ package com.example.ecommerce.serviceTest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -93,5 +94,33 @@ class ProduktServiceTest {
 		var response = produktService.neuesProdukt(request);
 
 		assertEquals(ProduktKategorie.MONITORE, response.kategorie());
+	}
+
+	@Test
+	void alleProdukte_filtertNachKategorie() {
+		Produkt monitor = new Produkt("Monitor Test", "Display", new BigDecimal("200.00"), 2,
+				"/images/monitor.png", null, null, ProduktKategorie.MONITORE);
+		when(produktRepository.findeNachKategorie(eq(ProduktKategorie.MONITORE), eq(false), any(Pageable.class)))
+				.thenReturn(new PageImpl<>(List.of(monitor)));
+
+		var produkte = produktService.alleProdukte(null, ProduktKategorie.MONITORE, PageRequest.of(0, 10));
+
+		assertEquals(1, produkte.getTotalElements());
+		assertEquals(ProduktKategorie.MONITORE, produkte.getContent().get(0).kategorie());
+	}
+
+	@Test
+	void alleProdukte_kombiniertSucheUndKategorie() {
+		Produkt monitor = new Produkt("Studio Monitor", "Display", new BigDecimal("200.00"), 2,
+				"/images/monitor.png", null, null, ProduktKategorie.MONITORE);
+		when(produktRepository.sucheNachNameUndKategorie(
+				eq("Studio"), eq(ProduktKategorie.MONITORE), eq(false), any(Pageable.class)))
+				.thenReturn(new PageImpl<>(List.of(monitor)));
+
+		var produkte = produktService.alleProdukte(" Studio ", ProduktKategorie.MONITORE, PageRequest.of(0, 10));
+
+		assertEquals(1, produkte.getTotalElements());
+		assertEquals("Studio Monitor", produkte.getContent().get(0).name());
+		assertEquals(ProduktKategorie.MONITORE, produkte.getContent().get(0).kategorie());
 	}
 }

@@ -135,6 +135,7 @@ class BestellungServiceTest {
         assertEquals("Recklinghausen", response.ort());
         assertEquals("PAYPAL", response.zahlungsart());
         assertEquals("SAVE10", response.gutschein());
+        assertEquals(8, testProdukt.getLagerbestand());
         assertEquals(0, warenkorb.getItems().size());
     }
 

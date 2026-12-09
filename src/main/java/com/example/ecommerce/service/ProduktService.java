@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.example.ecommerce.dto.ProduktRequest;
 import com.example.ecommerce.dto.ProduktResponse;
 import com.example.ecommerce.model.Produkt;
+import com.example.ecommerce.model.ProduktKategorie;
 import com.example.ecommerce.repository.ProduktRepository;
 
 import jakarta.persistence.EntityNotFoundException;
@@ -28,8 +29,23 @@ public class ProduktService {
 
 	@Transactional
 	public Page<ProduktResponse> alleProdukte(String suche, Pageable pageable) {
+		return alleProdukte(suche, null, pageable);
+	}
+
+	@Transactional
+	public Page<ProduktResponse> alleProdukte(String suche, ProduktKategorie kategorie, Pageable pageable) {
 		ruecksetzeAbgelaufeneSales(LocalDateTime.now());
-		if (suche != null && !suche.isBlank()) {
+		boolean hatSuche = suche != null && !suche.isBlank();
+		if (kategorie != null) {
+			boolean inklusiveOhneKategorie = kategorie == ProduktKategorie.SONSTIGES;
+			if (hatSuche) {
+				return produktRepository.sucheNachNameUndKategorie(
+						suche.trim(), kategorie, inklusiveOhneKategorie, pageable).map(this::toResponse);
+			}
+			return produktRepository.findeNachKategorie(kategorie, inklusiveOhneKategorie, pageable)
+					.map(this::toResponse);
+		}
+		if (hatSuche) {
 			return produktRepository.findByNameContainingIgnoreCase(suche.trim(), pageable).map(this::toResponse);
 		}
 		return produktRepository.findAll(pageable).map(this::toResponse);

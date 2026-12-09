@@ -52,6 +52,10 @@ public class WarenkorbService {
 		Warenkorb warenkorb = holeOderErstelleWarenkorb();
 		
 		Produkt produkt = produktRepository.findById(request.produktId()).orElseThrow(() -> new EntityNotFoundException("Produkt nicht gefunden"));
+		if (request.menge() <= 0) {
+			return entfernePosition(warenkorb, request.produktId());
+		}
+
 		Optional<WarenkorbItem> vorhanden = warenkorb.getItems().stream().filter(i -> i.getProdukt().getId() == produkt.getId()).findFirst();
 		if(vorhanden.isPresent()) {
 			if (produkt.getLagerbestand() < request.menge()) {
@@ -69,15 +73,20 @@ public class WarenkorbService {
 	
 	@Transactional
 	public WarenkorbResponse itemEntfernen(int produktId) {
-		Warenkorb warenkorb = holeOderErstelleWarenkorb();
-		WarenkorbItem item = warenkorb.getItems().stream()
-		        .filter(i -> i.getProdukt().getId() == produktId)
-		        .findFirst()
-		        .orElseThrow(() -> new EntityNotFoundException("Produkt nicht im Warenkorb gefunden"));
-		
-		warenkorb.removeItem(item);
-		return toResponse(warenkorbRepository.save(warenkorb));
+		Produkt produkt = produktRepository.findById(produktId)
+				.orElseThrow(() -> new EntityNotFoundException("Produkt nicht gefunden"));
+		return entfernePosition(holeOderErstelleWarenkorb(), produkt.getId());
+	}
 
+	private WarenkorbResponse entfernePosition(Warenkorb warenkorb, int produktId) {
+		Optional<WarenkorbItem> item = warenkorb.getItems().stream()
+		        .filter(i -> i.getProdukt().getId() == produktId)
+		        .findFirst();
+		if (item.isPresent()) {
+			warenkorb.removeItem(item.get());
+			warenkorbRepository.save(warenkorb);
+		}
+		return toResponse(warenkorb);
 
 	}
 	
